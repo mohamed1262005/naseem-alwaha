@@ -3,6 +3,7 @@ import type { Lang } from './prefs';
 export const dict = {
   dashboard: { ar: 'لوحة التحكم', en: 'Dashboard' },
   insights: { ar: 'التحليل الذكي', en: 'AI analysis' },
+  assistant: { ar: 'المساعد', en: 'Assistant' },
   buildings: { ar: 'المباني والوحدات', en: 'Buildings & units' },
   tenants: { ar: 'المستأجرون', en: 'Tenants' },
   listings: { ar: 'العرض العام', en: 'Public listings' },

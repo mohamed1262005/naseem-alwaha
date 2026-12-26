@@ -16,6 +16,7 @@ import Messages from './pages/Messages';
 import Listings from './pages/Listings';
 import PublicSite from './pages/PublicSite';
 import Insights from './pages/Insights';
+import Assistant from './pages/Assistant';
 import SettingsPage from './pages/Settings';
 
 function Protected() {
@@ -51,6 +52,7 @@ export default function App() {
             <Route path="/messages" element={<Messages />} />
             <Route path="/listings" element={<Listings />} />
             <Route path="/insights" element={<Insights />} />
+            <Route path="/assistant" element={<Assistant />} />
             <Route path="/settings" element={<SettingsPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

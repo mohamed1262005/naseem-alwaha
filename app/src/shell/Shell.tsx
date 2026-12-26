@@ -13,6 +13,7 @@ const NAV = [
   { group: 'overview', items: [
     { to: '/', key: 'dashboard', icon: LayoutDashboard },
     { to: '/insights', key: 'insights', icon: Sparkles },
+    { to: '/assistant', key: 'assistant', icon: MessageCircle },
   ]},
   { group: 'property', items: [
     { to: '/buildings', key: 'buildings', icon: Building2 },
