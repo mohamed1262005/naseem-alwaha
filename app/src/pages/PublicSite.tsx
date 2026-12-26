@@ -193,7 +193,10 @@ export default function PublicSite() {
             <Heart className="w-[18px] h-[18px] text-gray-700" />
             {saved.length > 0 && <span className="absolute top-0 end-0 min-w-4 h-4 px-1 rounded-full bg-error-500 text-white text-[9px] grid place-items-center">{saved.length}</span>}
           </button>
+          <button onClick={() => { setView('mine'); loadMine(minePhone); }} className="w-9 h-9 grid place-items-center"><ListChecks className="w-[18px] h-[18px] text-gray-700" /></button>
           <button onClick={() => setView('account')} className="w-9 h-9 grid place-items-center"><UserRound className="w-[18px] h-[18px] text-gray-700" /></button>
+          <button onClick={toggleLang} className="h-8 px-2 rounded-full border border-gray-200 text-[11px] font-bold text-gray-700 shrink-0">{ar ? 'EN' : 'ع'}</button>
+          <button onClick={toggleTheme} className="w-8 h-8 grid place-items-center rounded-full border border-gray-200 shrink-0">{theme === 'dark' ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}</button>
           {session ? (
             <Link to="/" className="h-8 px-3 rounded-full bg-primary-900 text-white text-[11.5px] font-bold inline-flex items-center gap-1.5 shrink-0"><LayoutDashboard className="w-3.5 h-3.5" />{L('لوحة التحكم', 'Dashboard')}</Link>
           ) : (
@@ -204,14 +207,11 @@ export default function PublicSite() {
           <div className="relative flex-1 min-w-0">
             <Search className="w-4 h-4 absolute top-1/2 -translate-y-1/2 start-3 text-gray-400" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={L('ابحث بمنطقة أو مبنى', 'Search area or building')}
-              className="w-full ps-9 pe-9 py-2 rounded-full bg-surface-200 text-gray-900 text-[12.5px] border border-gray-200" />
+              className="w-full ps-9 pe-9 py-2.5 rounded-full bg-surface-200 text-gray-900 text-[12.5px] border border-gray-200" />
             <button onClick={() => setView('map')} className="absolute top-1/2 -translate-y-1/2 end-2.5 w-6 h-6 grid place-items-center rounded-full bg-primary-900">
               <MapIcon className="w-3.5 h-3.5 text-white" />
             </button>
           </div>
-          <button onClick={() => { setView('mine'); loadMine(minePhone); }} className="w-9 h-9 grid place-items-center rounded-full border border-gray-200"><ListChecks className="w-4 h-4 text-gray-700" /></button>
-          <button onClick={toggleLang} className="h-9 px-2 rounded-full border border-gray-200 text-[11px] font-bold text-gray-700 shrink-0">{ar ? 'EN' : 'ع'}</button>
-          <button onClick={toggleTheme} className="w-9 h-9 grid place-items-center rounded-full border border-gray-200 shrink-0">{theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}</button>
         </div>
       </header>
 
@@ -416,17 +416,42 @@ export default function PublicSite() {
         </div>
       ) : (
         <>
-          <div className="bg-primary-900 text-white">
-            <div className="max-w-6xl mx-auto px-4 pt-8 pb-6">
-              <h1 className="text-2xl sm:text-3xl font-extrabold">{L('وحدات للإيجار في العين', 'Units for rent in Al Ain')}</h1>
-              <p className="text-[12.5px] text-white/70 mt-1">{L('شقق وغرف مفروشة — إيجار شهري بالدرهم، والطلب من هنا مباشرة.', 'Apartments and furnished rooms — monthly rent in dirhams, request it right here.')}</p>
-              <button onClick={() => setView('map')} className="mt-3 h-10 px-4 rounded-full bg-accent-500 text-primary-950 text-[12.5px] font-extrabold inline-flex items-center gap-2">
-                <MapIcon className="w-4 h-4" /> {L('على الخريطة', 'On the map')}
-              </button>
+          <div className="max-w-6xl mx-auto px-3 pt-3">
+            <div className="relative overflow-hidden rounded-[24px] bg-primary-900 shadow-card">
+              <div className="absolute inset-0 bg-gradient-to-br from-primary-950 via-primary-900 to-primary-800" />
+              <div className="absolute -top-16 -end-16 w-56 h-56 rounded-full bg-accent-500/15" />
+              <div className="absolute -bottom-20 -start-10 w-48 h-48 rounded-full bg-accent-500/10" />
+              <div className="relative p-4 sm:p-6">
+                <div className="flex items-center gap-3">
+                  {logo
+                    ? <img src={logo} alt="" className="w-14 h-14 rounded-2xl object-cover ring-1 ring-accent-500/40" />
+                    : <div className="w-14 h-14 rounded-2xl bg-accent-500/20" />}
+                  <div className="min-w-0">
+                    <p className="text-[15px] font-extrabold text-white leading-tight">{orgName}</p>
+                    <p className="text-[9px] tracking-[0.1em] text-accent-300 leading-tight mt-0.5">{orgEn}</p>
+                  </div>
+                </div>
+                <h1 className="mt-4 text-[22px] sm:text-3xl font-extrabold text-white leading-tight">
+                  {L('سكن مرتّب في مواقع قريبة من كل حاجة', 'Well-kept homes close to everything')}
+                </h1>
+                <p className="mt-1.5 text-[12px] text-surface-300/80 leading-relaxed">
+                  {L('شقق وغرف مفروشة بإيجار شهري واضح، مع متابعة الصيانة والدفعات. اختار الوحدة اللي تناسبك وكلّمنا على واتساب في نفس اللحظة.', 'Furnished apartments and rooms with clear monthly rent, maintenance and payments handled. Pick a unit and message us on WhatsApp.')}
+                </p>
+                <div className="mt-4 grid grid-cols-2 gap-2">
+                  <button onClick={() => { setView('list'); setTimeout(() => document.getElementById('listings')?.scrollIntoView({ behavior: 'smooth' }), 50); }}
+                    className="h-11 rounded-full bg-accent-500 text-primary-950 text-[12.5px] font-extrabold inline-flex items-center justify-center gap-1.5">
+                    <LayoutGrid className="w-4 h-4" /> {L('تصفح الوحدات', 'Browse units')}
+                  </button>
+                  <a href={waLink(wa, L('مرحباً، عايز أستفسر عن وحدات للإيجار.', 'Hello, I would like to ask about a rental unit.'))} target="_blank" rel="noreferrer"
+                    className="h-11 rounded-full border border-accent-500/60 text-white text-[12.5px] font-bold inline-flex items-center justify-center gap-1.5">
+                    <MessageCircle className="w-4 h-4" /> {L('واتساب', 'WhatsApp')}
+                  </a>
+                </div>
+              </div>
             </div>
           </div>
 
-          <div className="max-w-6xl mx-auto px-4 py-4">
+          <div id="listings" className="max-w-6xl mx-auto px-4 py-4">
             <div className="flex gap-2 overflow-x-auto pb-2 mb-3">
               <button onClick={() => setBld('')} className={chip(bld === '')}>{L('كل المباني', 'All buildings')}</button>
               {buildings.map((b) => <button key={b.id} onClick={() => setBld(b.id)} className={chip(bld === b.id)}>{b.name}</button>)}
