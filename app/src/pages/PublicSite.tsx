@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Search, MapPin, BedDouble, Ruler, Heart, MessageCircle, ArrowRight, ArrowLeft,
-  LayoutGrid, Map as MapIcon, Globe, Moon, Sun, Check, X, ListChecks, LogIn, LayoutDashboard, UserRound,
+  LayoutGrid, Map as MapIcon, Globe, Moon, Sun, Check, X, ListChecks, LogIn, LayoutDashboard, UserRound, Eye,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { usePrefs } from '@/lib/prefs';
@@ -134,8 +134,8 @@ export default function PublicSite() {
   const Card = ({ x }: { x: Listing }) => {
     const isSaved = saved.includes(`${x.kind}:${x.id}`);
     return (
-      <div className="group bg-white rounded-2xl border border-gray-100 shadow-card hover:shadow-card-hover transition-all duration-300 overflow-hidden flex flex-col">
-        <div className="relative h-40 overflow-hidden bg-primary-950">
+      <div className="group bg-white rounded-[20px] border border-accent-200/60 shadow-[0_1px_2px_rgba(16,28,40,.04)] hover:shadow-card-hover transition-all duration-300 overflow-hidden flex flex-col">
+        <div className="relative aspect-square overflow-hidden bg-primary-950">
           <img src={x.photo_url || fallbackPhoto(x.id)} alt={x.title} onError={(e) => { (e.currentTarget as HTMLImageElement).src = fallbackPhoto(x.id); }}
             className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.05]" />
           <div className="absolute inset-0 bg-gradient-to-t from-primary-950/80 via-primary-950/10 to-transparent" />
@@ -149,24 +149,26 @@ export default function PublicSite() {
             <Heart className={`w-4 h-4 ${isSaved ? 'fill-error-500 text-error-500' : 'text-gray-600'}`} />
           </button>
           <div className="absolute bottom-2 start-3 end-3">
-            <p className="text-[15px] font-extrabold text-white truncate">{x.title}</p>
-            <p className="text-[11px] text-white/70 truncate">{x.building_name} · {x.area}</p>
+            <p className="text-[12.5px] font-extrabold text-white truncate">{x.title}</p>
+            <p className="text-[10px] text-white/70 truncate">{x.building_name}</p>
           </div>
         </div>
-        <div className="p-3 flex flex-col gap-2 flex-1">
-          <div className="flex items-baseline justify-between">
-            {x.available || daysUntil(x.free_soon) <= 75
-              ? <span className="text-[15px] font-extrabold text-primary-700 tabular-nums">{money(x.rent)}</span>
-              : <span className="text-[12.5px] font-semibold text-gray-500">{L('السعر عند الاستفسار', 'Price on enquiry')}</span>}
-            {(x.available || daysUntil(x.free_soon) <= 75) && <span className="text-[11px] text-gray-400">{L('/ شهر', '/ month')}</span>}
+        <div className="p-2.5 flex flex-col gap-1.5 flex-1">
+          <div className="flex items-baseline gap-1 min-w-0">
+            {x.available || daysUntil(x.free_soon) <= 75 ? (
+              <>
+                <span className="text-[14px] font-extrabold text-primary-900 tabular-nums leading-none">{money(x.rent)}</span>
+                <span className="text-[10px] text-gray-400">{L('شهرياً', '/mo')}</span>
+              </>
+            ) : <span className="text-[11px] font-semibold text-gray-500">{L('السعر عند الاستفسار', 'Price on enquiry')}</span>}
           </div>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-gray-500">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] text-gray-500">
             {x.bedrooms != null && <span className="inline-flex items-center gap-1"><BedDouble className="w-3 h-3" /> {x.bedrooms}</span>}
             {x.size_sqm != null && <span className="inline-flex items-center gap-1"><Ruler className="w-3 h-3" /> {x.size_sqm} م²</span>}
             <span className="inline-flex items-center gap-1"><MapPin className="w-3 h-3" /> {x.city}</span>
           </div>
-          <button onClick={() => { setOpenId(x.id); window.scrollTo(0, 0); }} className="mt-auto pt-2 border-t border-gray-100 text-[12px] font-semibold text-primary-900 inline-flex items-center justify-center gap-1.5 py-1.5 rounded-xl bg-surface-100">
-            {L('التفاصيل', 'Details')} <ArrowLeft className="w-3.5 h-3.5" />
+          <button onClick={() => { setOpenId(x.id); window.scrollTo(0, 0); }} className="mt-auto w-full h-9 rounded-full bg-primary-900 text-white text-[11.5px] font-bold inline-flex items-center justify-center gap-1.5">
+            <Eye className="w-3.5 h-3.5" /> {L('التفاصيل', 'Details')}
           </button>
         </div>
       </div>
@@ -254,7 +256,7 @@ export default function PublicSite() {
               {similar.length > 0 && (
                 <div>
                   <p className="text-[13px] font-bold text-primary-900 mb-2">{L('وحدات مشابهة قريبة', 'Similar units nearby')}</p>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">{similar.map((s) => <Card key={s.id} x={s} />)}</div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">{similar.map((s) => <Card key={s.id} x={s} />)}</div>
                 </div>
               )}
             </div>
@@ -395,7 +397,7 @@ export default function PublicSite() {
         <div className="max-w-6xl mx-auto px-4 py-5">
           <h1 className="text-lg font-extrabold text-primary-900 mb-3">{L('المحفوظات', 'Saved units')}</h1>
           {saved.length === 0 ? <p className="text-[12.5px] text-gray-500">{L('لسه محفظتش وحدات.', 'Nothing saved yet.')}</p> : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5">
               {listings.filter((x) => saved.includes(`${x.kind}:${x.id}`)).map((x) => <Card key={x.id} x={x} />)}
             </div>
           )}
@@ -448,7 +450,7 @@ export default function PublicSite() {
             </div>
 
             {loading ? <p className="text-[13px] text-gray-500">{L('جاري التحميل…', 'Loading…')}</p> : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-4">
+              <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 md:gap-4">
                 {filtered.map((x) => <Card key={x.id} x={x} />)}
               </div>
             )}
