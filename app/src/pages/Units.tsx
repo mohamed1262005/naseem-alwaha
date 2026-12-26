@@ -5,11 +5,20 @@ import { supabase } from '@/lib/supabase';
 import { usePrefs } from '@/lib/prefs';
 import { money } from '@/lib/format';
 
+const IMG_BASE = `${import.meta.env.VITE_SUPABASE_URL}/storage/v1/object/public/brand/units/`;
+const IMGS = ['unit-1.jpg', 'unit-2.jpg', 'unit-3.jpg', 'unit-4.jpg', 'unit-5.jpg', 'unit-6.jpg'];
+function photoFor(kind: string, id: string) {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 997;
+  const idx = kind === 'room' ? (h % 3) + 1 : h % IMGS.length;
+  return IMG_BASE + IMGS[idx];
+}
+
 type Row = {
   kind: 'unit' | 'room';
   id: string; code: string; building: string; area: string; rent: number;
   bedrooms: number | null; size: number | null; status: string;
-  tenant: string | null; phone: string | null;
+  tenant: string | null; phone: string | null; contractEnd: string | null;
 };
 
 export default function Units() {
@@ -23,20 +32,20 @@ export default function Units() {
     (async () => {
       const [{ data: units }, { data: rooms }] = await Promise.all([
         supabase.from('units').select('id, code, monthly_rent, bedrooms, size_sqm, status, buildings(name, area), rooms(id, tenants(id, full_name, phone, status))'),
-        supabase.from('rooms').select('id, code, monthly_rent, capacity, status, units(code, buildings(name, area)), tenants(id, full_name, phone, status)'),
+        supabase.from('rooms').select('id, code, monthly_rent, capacity, status, units(code, buildings(name, area)), tenants(id, full_name, phone, status, contract_end)'),
       ]);
       const out: Row[] = [];
       (units || []).forEach((u: any) => {
         const active = (u.rooms || []).flatMap((r: any) => (r.tenants || []).filter((t: any) => t.status === 'active'));
         out.push({ kind: 'unit', id: u.id, code: u.code, building: u.buildings?.name || '', area: u.buildings?.area || '',
           rent: Number(u.monthly_rent || 0), bedrooms: u.bedrooms, size: u.size_sqm, status: u.status,
-          tenant: active[0]?.full_name || null, phone: active[0]?.phone || null });
+          tenant: active[0]?.full_name || null, phone: active[0]?.phone || null, contractEnd: active[0]?.contract_end || null });
       });
       (rooms || []).forEach((r: any) => {
         const t = (r.tenants || []).find((x: any) => x.status === 'active');
         out.push({ kind: 'room', id: r.id, code: r.code, building: r.units?.buildings?.name || '', area: r.units?.buildings?.area || '',
           rent: Number(r.monthly_rent || 0), bedrooms: null, size: null, status: r.status,
-          tenant: t?.full_name || null, phone: t?.phone || null });
+          tenant: t?.full_name || null, phone: t?.phone || null, contractEnd: t?.contract_end || null });
       });
       setRows(out);
     })();
@@ -57,7 +66,10 @@ export default function Units() {
       <div className="flex items-center justify-between gap-3 mb-4">
         <div>
           <h1 className="text-xl font-extrabold text-primary-900">{ar ? 'الوحدات والغرف' : 'Units and rooms'}</h1>
-          <p className="text-xs text-gray-500 mt-1">{ar ? `${shown.length} وحدة · الإيجارات بالدرهم شهرياً` : `${shown.length} units · rent in dirhams per month`}</p>
+          <p className="text-xs text-gray-500 mt-1 flex items-center gap-2">
+            {ar ? `${shown.length} وحدة · الإيجارات بالدرهم شهرياً` : `${shown.length} units · rent in dirhams per month`}
+            <span className="px-1.5 py-0.5 rounded bg-accent-50 text-accent-700 text-[10px] font-semibold border border-accent-200">{ar ? 'بيانات تجريبية' : 'Demo data'}</span>
+          </p>
         </div>
         <Link to="/buildings" className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary-900 text-white text-[12.5px] font-semibold">
           <Plus className="w-4 h-4" /> {ar ? 'وحدة' : 'Unit'}
@@ -76,11 +88,13 @@ export default function Units() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-4">
         {shown.map((r) => (
           <div key={r.kind + r.id} className="group bg-white rounded-2xl border border-gray-100 shadow-card hover:shadow-card-hover transition-all duration-300 overflow-hidden flex flex-col">
-            <div className="relative h-32 w-full bg-gradient-to-br from-primary-900 to-primary-950 flex items-end p-3">
-              <span className={`absolute top-2 start-2 px-2 py-0.5 text-[10px] font-semibold rounded-full text-white ${r.status === 'vacant' ? 'bg-success-500' : r.status === 'maintenance' ? 'bg-warning-500' : 'bg-primary-600'}`}>
+            <div className="relative h-36 w-full overflow-hidden bg-primary-950">
+              <img src={photoFor(r.kind, r.id)} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.04]" />
+              <div className="absolute inset-0 bg-gradient-to-t from-primary-950/85 via-primary-950/20 to-transparent" />
+              <span className={`absolute top-2 start-2 px-2 py-0.5 text-[10px] font-semibold rounded-full text-white ${r.status === 'vacant' ? 'bg-success-500' : r.status === 'maintenance' ? 'bg-warning-500' : 'bg-primary-900/80 backdrop-blur'}`}>
                 {r.status === 'vacant' ? (ar ? 'متاحة' : 'Vacant') : r.status === 'maintenance' ? (ar ? 'صيانة' : 'Maintenance') : (ar ? 'مأهولة' : 'Occupied')}
               </span>
-              <div className="min-w-0">
+              <div className="absolute bottom-2 start-3 end-3 min-w-0">
                 <p className="text-[10.5px] text-surface-300/70">{r.kind === 'unit' ? (ar ? 'شقة' : 'Apartment') : (ar ? 'غرفة' : 'Room')}</p>
                 <p className="text-[15px] font-extrabold text-white truncate">{r.building}</p>
               </div>
@@ -97,7 +111,9 @@ export default function Units() {
                 {r.bedrooms != null && <span className="inline-flex items-center gap-1"><BedDouble className="w-3 h-3" /> {r.bedrooms}</span>}
                 {r.size != null && <span className="inline-flex items-center gap-1"><Ruler className="w-3 h-3" /> {r.size} م²</span>}
               </div>
-              {r.tenant && <p className="text-[11.5px] text-gray-600 truncate">{ar ? 'المستأجر: ' : 'Tenant: '}{r.tenant}</p>}
+              {r.status === 'occupied' && r.contractEnd && (
+                <p className="text-[11.5px] text-gray-600">{ar ? 'العقد حتى ' : 'Contract to '}{r.contractEnd}</p>
+              )}
               <div className="pt-2 mt-auto border-t border-gray-100 flex gap-2">
                 {r.phone ? (
                   <a href={`https://wa.me/${r.phone.replace(/[^\d]/g, '')}`} target="_blank" rel="noreferrer" className="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 bg-[#25D366] text-[#06301A] text-[12px] font-semibold rounded-xl">
