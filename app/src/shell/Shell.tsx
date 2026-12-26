@@ -32,10 +32,10 @@ const NAV = [
 ];
 
 const BOTTOM = [
-  { to: '/', key: 'dashboard', icon: LayoutDashboard },
-  { to: '/buildings', key: 'buildings', icon: Building2 },
-  { to: '/tenants', key: 'tenants', icon: Users },
-  { to: '/payments', key: 'payments', icon: Wallet },
+  { to: '/', key: 'home_short', icon: LayoutDashboard },
+  { to: '/buildings', key: 'buildings_short', icon: Building2 },
+  { to: '/tenants', key: 'tenants_short', icon: Users },
+  { to: '/payments', key: 'payments_short', icon: Wallet },
 ];
 
 export default function Shell() {
@@ -131,12 +131,12 @@ export default function Shell() {
 
         <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 grid grid-cols-5 bg-white/95 backdrop-blur border-t border-surface-400 pb-[env(safe-area-inset-bottom)]">
           {BOTTOM.map((b) => (
-            <NavLink key={b.to} to={b.to} end={b.to === '/'} className={({ isActive }) => `flex flex-col items-center gap-1 py-2 text-[10.5px] font-semibold ${isActive ? 'text-primary-900' : 'text-gray-500'}`}>
+            <NavLink key={b.to} to={b.to} end={b.to === '/'} className={({ isActive }) => `flex flex-col items-center gap-1 py-2 text-[10px] font-semibold whitespace-nowrap ${isActive ? 'text-primary-900' : 'text-gray-500'}`}>
               <b.icon className="w-5 h-5" />
               {t(b.key as any, lang)}
             </NavLink>
           ))}
-          <button onClick={() => setOpen(true)} className={`flex flex-col items-center gap-1 py-2 text-[10.5px] font-semibold ${['/insights','/maintenance','/messages','/listings','/settings'].includes(loc.pathname) ? 'text-primary-900' : 'text-gray-500'}`}>
+          <button onClick={() => setOpen(true)} className={`flex flex-col items-center gap-1 py-2 text-[10px] font-semibold whitespace-nowrap ${['/insights','/maintenance','/messages','/listings','/settings'].includes(loc.pathname) ? 'text-primary-900' : 'text-gray-500'}`}>
             <MoreHorizontal className="w-5 h-5" />
             {t('more', lang)}
           </button>

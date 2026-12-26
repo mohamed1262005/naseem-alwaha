@@ -52,6 +52,10 @@ export const dict = {
   theme_light: { ar: 'الوضع النهاري', en: 'Light mode' },
   sign_out: { ar: 'خروج', en: 'Sign out' },
   admin_account: { ar: 'حساب الأدمن', en: 'Admin account' },
+  home_short: { ar: 'الرئيسية', en: 'Home' },
+  buildings_short: { ar: 'المباني', en: 'Buildings' },
+  payments_short: { ar: 'الدفعات', en: 'Payments' },
+  tenants_short: { ar: 'المستأجرون', en: 'Tenants' },
 } as const;
 
 export type DictKey = keyof typeof dict;
