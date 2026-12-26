@@ -183,7 +183,12 @@ select.input{appearance:none;background-image:linear-gradient(45deg,transparent 
   .site-nav{gap:8px}
   .site-nav .brand{min-width:0;flex:1}
   .site-nav .brand-name{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .site-nav > div:last-child{gap:6px;flex-wrap:wrap;justify-content:flex-end}
+  .site-nav > div:last-child{gap:6px;flex-wrap:nowrap;justify-content:flex-end}
+  .site-admin-link{display:none}
+  .site-nav .brand-name,.site-nav .brand-sub{display:none}
+  .site-nav .brand{flex:0 0 auto;min-width:0}
+  .site-nav .pref-btn{padding:6px 8px;font-size:11px}
+  .site-nav .btn-wa{padding:7px 11px;font-size:12px}
 }
 .listing-grid{max-width:1240px;margin:0 auto;padding:26px 34px 60px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
 .listing{background:var(--surface);border:1px solid var(--line);border-radius:20px;overflow:hidden;box-shadow:var(--shadow);display:flex;flex-direction:column;transition:.18s}

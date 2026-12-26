@@ -66,7 +66,7 @@ export default function PublicSite() {
         <div style={{ display: 'flex', gap: 10 }}>
           <button className="pref-btn" onClick={toggleLang}><Languages size={13} /> {t('language', lang)}</button>
           <button className="pref-btn" onClick={toggleTheme}>{theme === 'dark' ? <Sun size={13} /> : <Moon size={13} />}</button>
-          <a className="btn btn-ghost" href="#/login">{t('admin_login', lang)}</a>
+          <a className="btn btn-ghost site-admin-link" href="#/login">{t('admin_login', lang)}</a>
           {wa && <a className="btn btn-wa" href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer"><MessageCircle size={16} /> واتساب</a>}
         </div>
       </div>
