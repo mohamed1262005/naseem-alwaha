@@ -416,36 +416,45 @@ export default function PublicSite() {
         </div>
       ) : (
         <>
-          <div className="max-w-6xl mx-auto px-3 pt-3">
+          <div className="max-w-6xl mx-auto px-3 pt-3 lg:pt-5">
             <div className="relative overflow-hidden rounded-[24px] bg-primary-900 shadow-card">
               <div className="absolute inset-0 bg-gradient-to-br from-primary-950 via-primary-900 to-primary-800" />
-              <div className="absolute -top-16 -end-16 w-56 h-56 rounded-full bg-accent-500/15" />
-              <div className="absolute -bottom-20 -start-10 w-48 h-48 rounded-full bg-accent-500/10" />
-              <div className="relative p-4 sm:p-6">
-                <div className="flex items-center gap-3">
-                  {logo
-                    ? <img src={logo} alt="" className="w-14 h-14 rounded-2xl object-cover ring-1 ring-accent-500/40" />
-                    : <div className="w-14 h-14 rounded-2xl bg-accent-500/20" />}
-                  <div className="min-w-0">
-                    <p className="text-[15px] font-extrabold text-white leading-tight">{orgName}</p>
-                    <p className="text-[9px] tracking-[0.1em] text-accent-300 leading-tight mt-0.5">{orgEn}</p>
+              <div className="absolute -top-24 -end-24 w-80 h-80 rounded-full bg-accent-500/15" />
+              <div className="relative grid lg:grid-cols-[1.05fr_1fr] items-stretch">
+                <div className="p-4 sm:p-6 lg:p-9 flex flex-col justify-center">
+                  <div className="flex items-center gap-3">
+                    {logo
+                      ? <img src={logo} alt="" className="w-14 h-14 lg:w-16 lg:h-16 rounded-2xl object-cover ring-1 ring-accent-500/40" />
+                      : <div className="w-14 h-14 rounded-2xl bg-accent-500/20" />}
+                    <div className="min-w-0">
+                      <p className="text-[15px] lg:text-[17px] font-extrabold text-white leading-tight">{orgName}</p>
+                      <p className="text-[9px] lg:text-[10px] tracking-[0.1em] text-accent-300 leading-tight mt-0.5">{orgEn}</p>
+                    </div>
+                  </div>
+                  <h1 className="mt-4 lg:mt-6 text-[22px] sm:text-3xl lg:text-[38px] font-extrabold text-white leading-[1.15]">
+                    {L('سكن مرتّب في مواقع قريبة من كل حاجة', 'Well-kept homes close to everything')}
+                  </h1>
+                  <p className="mt-2 lg:mt-3 text-[12px] lg:text-[14px] text-surface-300/80 leading-relaxed max-w-[46ch]">
+                    {L('شقق وغرف مفروشة بإيجار شهري واضح، مع متابعة الصيانة والدفعات. اختار الوحدة اللي تناسبك وكلّمنا على واتساب في نفس اللحظة.', 'Furnished apartments and rooms with clear monthly rent, maintenance and payments handled. Pick a unit and message us on WhatsApp.')}
+                  </p>
+                  <div className="mt-4 lg:mt-6 grid grid-cols-2 gap-2 lg:max-w-sm">
+                    <button onClick={() => { setView('list'); setTimeout(() => document.getElementById('listings')?.scrollIntoView({ behavior: 'smooth' }), 50); }}
+                      className="h-11 rounded-full bg-accent-500 text-primary-950 text-[12.5px] font-extrabold inline-flex items-center justify-center gap-1.5 hover:bg-accent-400 transition-colors">
+                      <LayoutGrid className="w-4 h-4" /> {L('تصفح الوحدات', 'Browse units')}
+                    </button>
+                    <a href={waLink(wa, L('مرحباً، عايز أستفسر عن وحدات للإيجار.', 'Hello, I would like to ask about a rental unit.'))} target="_blank" rel="noreferrer"
+                      className="h-11 rounded-full border border-accent-500/60 text-white text-[12.5px] font-bold inline-flex items-center justify-center gap-1.5 hover:bg-white/5 transition-colors">
+                      <MessageCircle className="w-4 h-4" /> {L('واتساب', 'WhatsApp')}
+                    </a>
                   </div>
                 </div>
-                <h1 className="mt-4 text-[22px] sm:text-3xl font-extrabold text-white leading-tight">
-                  {L('سكن مرتّب في مواقع قريبة من كل حاجة', 'Well-kept homes close to everything')}
-                </h1>
-                <p className="mt-1.5 text-[12px] text-surface-300/80 leading-relaxed">
-                  {L('شقق وغرف مفروشة بإيجار شهري واضح، مع متابعة الصيانة والدفعات. اختار الوحدة اللي تناسبك وكلّمنا على واتساب في نفس اللحظة.', 'Furnished apartments and rooms with clear monthly rent, maintenance and payments handled. Pick a unit and message us on WhatsApp.')}
-                </p>
-                <div className="mt-4 grid grid-cols-2 gap-2">
-                  <button onClick={() => { setView('list'); setTimeout(() => document.getElementById('listings')?.scrollIntoView({ behavior: 'smooth' }), 50); }}
-                    className="h-11 rounded-full bg-accent-500 text-primary-950 text-[12.5px] font-extrabold inline-flex items-center justify-center gap-1.5">
-                    <LayoutGrid className="w-4 h-4" /> {L('تصفح الوحدات', 'Browse units')}
-                  </button>
-                  <a href={waLink(wa, L('مرحباً، عايز أستفسر عن وحدات للإيجار.', 'Hello, I would like to ask about a rental unit.'))} target="_blank" rel="noreferrer"
-                    className="h-11 rounded-full border border-accent-500/60 text-white text-[12.5px] font-bold inline-flex items-center justify-center gap-1.5">
-                    <MessageCircle className="w-4 h-4" /> {L('واتساب', 'WhatsApp')}
-                  </a>
+                <div className="relative hidden lg:block min-h-[340px]">
+                  <img src={listings[0]?.photo_url || (IMG_BASE + IMGS[0])} alt="" className="absolute inset-0 w-full h-full object-cover" />
+                  <div className="absolute inset-0 bg-gradient-to-l from-primary-950/20 via-primary-950/40 to-primary-900" />
+                  <div className="absolute bottom-4 end-4 bg-white/95 backdrop-blur rounded-2xl px-3.5 py-2.5 shadow-lg">
+                    <p className="text-[10px] text-gray-500">{L('وحدات متاحة الآن', 'Available now')}</p>
+                    <p className="text-[20px] font-extrabold text-primary-900 leading-none tabular-nums">{listings.filter((x) => x.available).length}</p>
+                  </div>
                 </div>
               </div>
             </div>
