@@ -5,7 +5,7 @@ export type Listing = {
   area: string; city: string; building_name: string; building_id: string;
   bedrooms: number | null; size_sqm: number | null; rent: number; period: string;
   available: boolean; photo_url: string | null; amenities: string[] | null;
-  lat: number | null; lng: number | null;
+  lat: number | null; lng: number | null; free_soon: string | null;
 };
 
 export type PubBuilding = {

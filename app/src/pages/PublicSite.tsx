@@ -18,6 +18,10 @@ function fallbackPhoto(id: string) {
   for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 997;
   return IMG_BASE + IMGS[h % IMGS.length];
 }
+function daysUntil(d?: string | null): number {
+  if (!d) return 9999;
+  return Math.round((new Date(d).getTime() - Date.now()) / 86400000);
+}
 function loadSaved(): string[] {
   try { return JSON.parse(localStorage.getItem('nw_saved') || '[]'); } catch { return []; }
 }
@@ -77,7 +81,7 @@ export default function PublicSite() {
   const open = openId ? listings.find((x) => x.id === openId) || null : null;
 
   const filtered = useMemo(() => listings.filter((x) => {
-    if (onlyAvailable && !x.available) return false;
+    if (onlyAvailable && !x.available && daysUntil(x.free_soon) > 75) return false;
     if (bld && x.building_id !== bld) return false;
     if (maxRent && Number(x.rent) > Number(maxRent)) return false;
     if (beds && String(x.bedrooms || '') !== beds) return false;
@@ -129,10 +133,11 @@ export default function PublicSite() {
     return (
       <div className="group bg-white rounded-2xl border border-gray-100 shadow-card hover:shadow-card-hover transition-all duration-300 overflow-hidden flex flex-col">
         <div className="relative h-40 overflow-hidden bg-primary-950">
-          <img src={x.photo_url || fallbackPhoto(x.id)} alt={x.title} className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.05]" />
+          <img src={x.photo_url || fallbackPhoto(x.id)} alt={x.title} onError={(e) => { (e.currentTarget as HTMLImageElement).src = fallbackPhoto(x.id); }}
+            className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.05]" />
           <div className="absolute inset-0 bg-gradient-to-t from-primary-950/80 via-primary-950/10 to-transparent" />
-          <span className={`absolute top-2 start-2 px-2 py-0.5 text-[10px] font-semibold rounded-full text-white ${x.available ? 'bg-success-500' : 'bg-primary-900/85'}`}>
-            {x.available ? L('متاحة', 'Available') : L('مؤجرة', 'Rented')}
+          <span className={`absolute top-2 start-2 px-2 py-0.5 text-[10px] font-semibold rounded-full ${x.available ? 'bg-success-500 text-white' : daysUntil(x.free_soon) <= 75 ? 'bg-accent-500 text-primary-950' : 'bg-primary-900/85 text-white'}`}>
+            {x.available ? L('متاحة', 'Available') : daysUntil(x.free_soon) <= 75 ? L('هتفضى قريباً', 'Free soon') : L('مؤجرة', 'Rented')}
           </span>
           <button
             onClick={(e) => { e.stopPropagation(); setSaved((s) => (isSaved ? s.filter((i) => i !== `${x.kind}:${x.id}`) : [...s, `${x.kind}:${x.id}`])); }}
@@ -147,8 +152,10 @@ export default function PublicSite() {
         </div>
         <div className="p-3 flex flex-col gap-2 flex-1">
           <div className="flex items-baseline justify-between">
-            <span className="text-[15px] font-extrabold text-primary-700 tabular-nums">{money(x.rent)}</span>
-            <span className="text-[11px] text-gray-400">{L('/ شهر', '/ month')}</span>
+            {x.available || daysUntil(x.free_soon) <= 75
+              ? <span className="text-[15px] font-extrabold text-primary-700 tabular-nums">{money(x.rent)}</span>
+              : <span className="text-[12.5px] font-semibold text-gray-500">{L('السعر عند الاستفسار', 'Price on enquiry')}</span>}
+            {(x.available || daysUntil(x.free_soon) <= 75) && <span className="text-[11px] text-gray-400">{L('/ شهر', '/ month')}</span>}
           </div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-gray-500">
             {x.bedrooms != null && <span className="inline-flex items-center gap-1"><BedDouble className="w-3 h-3" /> {x.bedrooms}</span>}
@@ -207,8 +214,14 @@ export default function PublicSite() {
                     <p className="text-[12.5px] text-gray-500 mt-0.5">{open.building_name} · {open.area} · {open.city}</p>
                   </div>
                   <div className="text-end">
-                    <p className="text-lg font-extrabold text-primary-700 tabular-nums">{money(open.rent)}</p>
-                    <p className="text-[11px] text-gray-400">{L('/ شهر', '/ month')}</p>
+                    {open.available || daysUntil(open.free_soon) <= 75 ? (
+                      <>
+                        <p className="text-lg font-extrabold text-primary-700 tabular-nums">{money(open.rent)}</p>
+                        <p className="text-[11px] text-gray-400">{L('/ شهر', '/ month')}</p>
+                      </>
+                    ) : (
+                      <p className="text-[12.5px] font-semibold text-gray-500">{L('السعر عند الاستفسار', 'Price on enquiry')}</p>
+                    )}
                   </div>
                 </div>
                 {open.description && <p className="text-[13px] text-gray-700 leading-relaxed mt-3">{open.description}</p>}
@@ -217,6 +230,11 @@ export default function PublicSite() {
                     <span key={a} className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-accent-50 border border-accent-200 text-[11.5px] text-accent-800"><Check className="w-3 h-3" />{a}</span>
                   ))}
                 </div>
+                {!open.available && daysUntil(open.free_soon) <= 75 && (
+                  <p className="mt-3 text-[12px] font-semibold text-accent-800 bg-accent-50 border border-accent-200 rounded-xl px-3 py-2">
+                    {L('العقد الحالي ينتهي ', 'Current tenancy ends ')}{fmtDateShort(open.free_soon)} — {L('متاحة للحجز من دلوقتي.', 'can be reserved now.')}
+                  </p>
+                )}
                 <div className="grid grid-cols-3 gap-2 mt-4 text-center">
                   <div className="rounded-xl bg-surface-100 py-2"><p className="text-[10.5px] text-gray-500">{L('غرف نوم', 'Bedrooms')}</p><p className="text-[13px] font-bold text-primary-900">{open.bedrooms ?? '—'}</p></div>
                   <div className="rounded-xl bg-surface-100 py-2"><p className="text-[10.5px] text-gray-500">{L('المساحة', 'Size')}</p><p className="text-[13px] font-bold text-primary-900">{open.size_sqm ?? '—'} م²</p></div>
@@ -378,7 +396,7 @@ export default function PublicSite() {
           <div className="flex items-center gap-3 text-[11.5px] text-gray-500">
             <span>{L('بيانات تجريبية', 'Demo data')}</span>
             <a href={waLink(wa, L('مرحباً، عايز أستفسر عن وحدات للإيجار.', 'Hello, I would like to ask about a rental unit.'))} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold text-primary-900">
-              <MessageCircle className="w-3.5 h-3.5" /> +971 56 309 9935
+              <MessageCircle className="w-3.5 h-3.5" /> <span dir="ltr">+971 56 309 9935</span>
             </a>
           </div>
         </div>
