@@ -6,11 +6,15 @@ import {
 import { ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis, Tooltip, CartesianGrid, Cell, PieChart, Pie } from 'recharts';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
+import { usePrefs } from '../lib/prefs';
+import { t } from '../lib/dict';
 import { Card, Badge, Empty, Progress } from '../components/ui';
+import { KpiCard } from '../components/admin/KpiCard';
 import { money, fmtDate, fmtMonthShort, monthStart, daysLate, waLink, pct, num } from '../lib/format';
 
 export default function Dashboard() {
   const { settings } = useAuth();
+  const { lang } = usePrefs();
   const [invoices, setInvoices] = useState<any[]>([]);
   const [cash, setCash] = useState<any[]>([]);
   const [expenses, setExpenses] = useState<any[]>([]);
@@ -103,27 +107,11 @@ export default function Dashboard() {
         </div>
       )}
 
-      <div className="grid g-4" style={{ marginBottom: 16 }}>
-        <div className="kpi hero">
-          <div className="kpi-label"><Wallet size={15} /> محصل هذا الشهر</div>
-          <div className="kpi-value">{money(stats.paidThisMonth)}</div>
-          <div className="kpi-foot">من إجمالي {money(stats.dueThisMonth)} مستحقة</div>
-        </div>
-        <div className="kpi">
-          <div className="kpi-label"><AlertTriangle size={15} /> متأخرات</div>
-          <div className="kpi-value" style={{ color: stats.lateTotal ? 'var(--danger)' : undefined }}>{money(stats.lateTotal)}</div>
-          <div className="kpi-foot">{stats.lateCount} مستأجر متأخر</div>
-        </div>
-        <div className="kpi">
-          <div className="kpi-label"><Building2 size={15} /> إشغال الغرف</div>
-          <div className="kpi-value">{pct(roomPct)}</div>
-          <div className="kpi-foot">{stats.occRooms} من {rooms.length} غرفة</div>
-        </div>
-        <div className="kpi">
-          <div className="kpi-label"><TrendingUp size={15} /> صافي الشهر</div>
-          <div className="kpi-value" style={{ color: stats.net >= 0 ? 'var(--ok)' : 'var(--danger)' }}>{money(stats.net)}</div>
-          <div className="kpi-foot">مصاريف {money(stats.expThisMonth)}</div>
-        </div>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 mb-4">
+        <KpiCard label={t('collected_this_month', lang)} value={money(stats.paidThisMonth)} icon={Wallet} color="primary" trend={`${lang === 'ar' ? 'من إجمالي' : 'of'} ${money(stats.dueThisMonth)}`} />
+        <KpiCard label={t('arrears', lang)} value={money(stats.lateTotal)} icon={AlertTriangle} color="error" trend={`${stats.lateCount} ${lang === 'ar' ? 'مستأجر متأخر' : 'tenants late'}`} />
+        <KpiCard label={t('occupancy', lang)} value={pct(roomPct)} icon={Building2} color="accent" trend={`${stats.occRooms} / ${rooms.length} ${lang === 'ar' ? 'غرفة' : 'rooms'}`} />
+        <KpiCard label={t('net_month', lang)} value={money(stats.net)} icon={TrendingUp} color="success" trend={`${lang === 'ar' ? 'مصاريف' : 'expenses'} ${money(stats.expThisMonth)}`} />
       </div>
 
       <div className="grid g-side" style={{ marginBottom: 16 }}>
