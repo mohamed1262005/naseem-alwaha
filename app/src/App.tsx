@@ -20,6 +20,7 @@ import Insights from './pages/Insights';
 import Assistant from './pages/Assistant';
 import SettingsPage from './pages/Settings';
 import InvoicePrint from './pages/InvoicePrint';
+import Requests from './pages/Requests';
 
 function ProtectedPlain() {
   const { session, loading } = useAuth();
@@ -61,6 +62,7 @@ export default function App() {
             <Route path="/tenants" element={<Tenants />} />
             <Route path="/tenants/:id" element={<TenantDetail />} />
             <Route path="/payments" element={<Payments />} />
+            <Route path="/requests" element={<Requests />} />
             <Route path="/maintenance" element={<Maintenance />} />
             <Route path="/messages" element={<Messages />} />
             <Route path="/listings" element={<Listings />} />

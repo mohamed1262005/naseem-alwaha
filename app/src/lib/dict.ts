@@ -6,6 +6,7 @@ export const dict = {
   assistant: { ar: 'المساعد', en: 'Assistant' },
   buildings: { ar: 'المباني', en: 'Buildings' },
   units: { ar: 'الوحدات والغرف', en: 'Units & rooms' },
+  requests: { ar: 'طلبات الإيجار', en: 'Rental requests' },
   tenants: { ar: 'المستأجرون', en: 'Tenants' },
   listings: { ar: 'العرض العام', en: 'Public listings' },
   payments: { ar: 'الدفعات والفواتير', en: 'Payments & invoices' },

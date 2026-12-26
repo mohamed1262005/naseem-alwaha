@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, Building2, Users, Wallet, Wrench, MessageCircle, Sparkles,
-  Settings as SettingsIcon, Store, LogOut, Menu, X, Moon, Sun, Globe, MoreHorizontal,
+  Inbox, Settings as SettingsIcon, Store, LogOut, Menu, X, Moon, Sun, Globe, MoreHorizontal,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { usePrefs } from '@/lib/prefs';
@@ -18,6 +18,7 @@ const NAV = [
   { group: 'property', items: [
     { to: '/units', key: 'units', icon: Building2 },
     { to: '/buildings', key: 'buildings', icon: Store },
+    { to: '/requests', key: 'requests', icon: Inbox },
     { to: '/tenants', key: 'tenants', icon: Users },
     { to: '/listings', key: 'listings', icon: Store },
   ]},

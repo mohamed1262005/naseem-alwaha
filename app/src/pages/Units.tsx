@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Building2, BedDouble, Ruler, MessageCircle, Plus, MapPin } from 'lucide-react';
+import { Building2, BedDouble, Ruler, MessageCircle, Plus, MapPin, MapPinned } from 'lucide-react';
+import MapView from '@/components/MapView';
 import { supabase } from '@/lib/supabase';
 import { usePrefs } from '@/lib/prefs';
 import { money } from '@/lib/format';
@@ -19,6 +20,7 @@ type Row = {
   id: string; code: string; building: string; area: string; rent: number;
   bedrooms: number | null; size: number | null; status: string;
   tenant: string | null; phone: string | null; contractEnd: string | null;
+  lat: number | null; lng: number | null;
 };
 
 export default function Units() {
@@ -27,6 +29,9 @@ export default function Units() {
   const [rows, setRows] = useState<Row[]>([]);
   const [tab, setTab] = useState<'all' | 'vacant' | 'occupied'>('all');
   const [kind, setKind] = useState<'all' | 'unit' | 'room'>('all');
+  const [loc, setLoc] = useState<Row | null>(null);
+  const [pin, setPin] = useState<{ lat: number; lng: number } | null>(null);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -39,13 +44,13 @@ export default function Units() {
         const active = (u.rooms || []).flatMap((r: any) => (r.tenants || []).filter((t: any) => t.status === 'active'));
         out.push({ kind: 'unit', id: u.id, code: u.code, building: u.buildings?.name || '', area: u.buildings?.area || '',
           rent: Number(u.monthly_rent || 0), bedrooms: u.bedrooms, size: u.size_sqm, status: u.status,
-          tenant: active[0]?.full_name || null, phone: active[0]?.phone || null, contractEnd: active[0]?.contract_end || null });
+          tenant: active[0]?.full_name || null, phone: active[0]?.phone || null, contractEnd: active[0]?.contract_end || null, lat: u.lat ?? null, lng: u.lng ?? null });
       });
       (rooms || []).forEach((r: any) => {
         const t = (r.tenants || []).find((x: any) => x.status === 'active');
         out.push({ kind: 'room', id: r.id, code: r.code, building: r.units?.buildings?.name || '', area: r.units?.buildings?.area || '',
           rent: Number(r.monthly_rent || 0), bedrooms: null, size: null, status: r.status,
-          tenant: t?.full_name || null, phone: t?.phone || null, contractEnd: t?.contract_end || null });
+          tenant: t?.full_name || null, phone: t?.phone || null, contractEnd: t?.contract_end || null, lat: null, lng: null });
       });
       setRows(out);
     })();
@@ -114,6 +119,12 @@ export default function Units() {
               {r.status === 'occupied' && r.contractEnd && (
                 <p className="text-[11.5px] text-gray-600">{ar ? 'العقد حتى ' : 'Contract to '}{r.contractEnd}</p>
               )}
+              {r.kind === 'unit' && (
+                <button onClick={() => { setLoc(r); setPin(r.lat && r.lng ? { lat: r.lat, lng: r.lng } : null); }}
+                  className={`inline-flex items-center gap-1 text-[11px] font-semibold ${r.lat ? 'text-success-700' : 'text-gray-500 hover:text-primary-900'}`}>
+                  <MapPinned className="w-3.5 h-3.5" /> {r.lat ? (ar ? 'الموقع محدد' : 'Location set') : (ar ? 'أضف الموقع' : 'Add location')}
+                </button>
+              )}
               <div className="pt-2 mt-auto border-t border-gray-100 flex gap-2">
                 {r.phone ? (
                   <a href={`https://wa.me/${r.phone.replace(/[^\d]/g, '')}`} target="_blank" rel="noreferrer" className="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 bg-[#25D366] text-[#06301A] text-[12px] font-semibold rounded-xl">
@@ -131,6 +142,29 @@ export default function Units() {
       </div>
 
       {shown.length === 0 && <div className="text-center py-16 text-gray-500 text-sm">{ar ? 'مفيش وحدات بالفلتر ده.' : 'No units match this filter.'}</div>}
+
+      {loc && (
+        <div className="fixed inset-0 z-50 bg-primary-950/50 grid place-items-center p-4" onClick={() => setLoc(null)}>
+          <div className="w-full max-w-lg bg-white rounded-2xl p-4" onClick={(e) => e.stopPropagation()}>
+            <p className="text-[14px] font-extrabold text-primary-900">{ar ? 'موقع الوحدة' : 'Unit location'}</p>
+            <p className="text-[11.5px] text-gray-500 mb-2">{loc.building} · {loc.code} — {ar ? 'دوس على الخريطة عند المكان الصح.' : 'Tap the map at the right spot.'}</p>
+            <MapView height={320} points={pin ? [{ id: 'pin', lat: pin.lat, lng: pin.lng, label: loc.code }] : []} onPick={(lat, lng) => setPin({ lat, lng })} />
+            <p className="text-[11px] text-gray-500 mt-2 tabular-nums" dir="ltr">{pin ? `${pin.lat.toFixed(5)}, ${pin.lng.toFixed(5)}` : '—'}</p>
+            <div className="flex gap-2 mt-3">
+              <button disabled={!pin || saving} onClick={async () => {
+                if (!pin) return;
+                setSaving(true);
+                await supabase.from('units').update({ lat: pin.lat, lng: pin.lng }).eq('id', loc.id);
+                setSaving(false); setLoc(null);
+                setRows((prev) => prev.map((x) => (x.id === loc.id ? { ...x, lat: pin.lat, lng: pin.lng } : x)));
+              }} className="flex-1 py-2.5 rounded-xl bg-primary-900 text-white text-[12.5px] font-semibold disabled:opacity-50">
+                {saving ? (ar ? 'جاري الحفظ…' : 'Saving…') : (ar ? 'حفظ الموقع' : 'Save location')}
+              </button>
+              <button onClick={() => setLoc(null)} className="px-4 py-2.5 rounded-xl border border-gray-300 text-[12.5px] font-semibold">{ar ? 'إلغاء' : 'Cancel'}</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

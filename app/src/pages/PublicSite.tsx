@@ -1,177 +1,420 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { MapPin, BedDouble, Ruler, MessageCircle, CheckCircle2 } from 'lucide-react';
-import { supabase } from '../lib/supabase';
-import { money } from '../lib/format';
-import type { Listing } from '../lib/types';
-import { applyBrandColors } from '../components/Brand';
-import { usePrefs } from '../lib/prefs';
-import { t } from '../lib/dict';
-import { Moon, Sun, Languages } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  Search, MapPin, BedDouble, Ruler, Heart, MessageCircle, ArrowRight, ArrowLeft,
+  LayoutGrid, Map as MapIcon, Globe, Moon, Sun, Check, X, ListChecks, LogIn, LayoutDashboard,
+} from 'lucide-react';
+import { supabase } from '@/lib/supabase';
+import { usePrefs } from '@/lib/prefs';
+import { useAuth } from '@/lib/auth';
+import { money, waLink, fmtDateShort } from '@/lib/format';
+import { fetchListings, fetchBuildings, createRequest, myRequests, type Listing, type PubBuilding, type MyRequest } from '@/lib/publicApi';
+import MapView from '@/components/MapView';
+
+const IMG_BASE = `${import.meta.env.VITE_SUPABASE_URL}/storage/v1/object/public/brand/units/`;
+const IMGS = ['unit-1.jpg', 'unit-2.jpg', 'unit-3.jpg', 'unit-4.jpg', 'unit-5.jpg', 'unit-6.jpg'];
+function fallbackPhoto(id: string) {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 997;
+  return IMG_BASE + IMGS[h % IMGS.length];
+}
+function loadSaved(): string[] {
+  try { return JSON.parse(localStorage.getItem('nw_saved') || '[]'); } catch { return []; }
+}
 
 export default function PublicSite() {
   const { lang, theme, toggleLang, toggleTheme } = usePrefs();
+  const { session } = useAuth();
+  const ar = lang === 'ar';
+  const L = (a: string, b: string) => (ar ? a : b);
+
   const [listings, setListings] = useState<Listing[]>([]);
-  const [org, setOrg] = useState<{ org_name: string; org_name_en?: string; whatsapp_number: string | null; logo_url?: string | null; brand_color?: string; accent_color?: string } | null>(null);
-  const [tab, setTab] = useState<'all' | 'unit' | 'room'>('all');
-  const [area, setArea] = useState('all');
-  const [maxRent, setMaxRent] = useState('all');
-  const [q, setQ] = useState('');
+  const [buildings, setBuildings] = useState<PubBuilding[]>([]);
+  const [wa, setWa] = useState('971563099935');
+  const [orgName, setOrgName] = useState('نسيم الواحة للعقارات');
+  const [orgEn, setOrgEn] = useState('NASEEM AL WAHA REAL-ESTATE L.L.C.');
+  const [logo, setLogo] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+
+  const [view, setView] = useState<'list' | 'map' | 'saved' | 'mine'>('list');
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [saved, setSaved] = useState<string[]>(loadSaved());
+  const [q, setQ] = useState('');
+  const [maxRent, setMaxRent] = useState('');
+  const [beds, setBeds] = useState('');
+  const [bld, setBld] = useState('');
+  const [onlyAvailable, setOnlyAvailable] = useState(true);
+
+  const [askOpen, setAskOpen] = useState<Listing | null>(null);
+  const [form, setForm] = useState({ name: '', phone: '', email: '', message: '' });
+  const [sending, setSending] = useState(false);
+  const [askDone, setAskDone] = useState<string | null>(null);
+  const [askErr, setAskErr] = useState<string | null>(null);
+
+  const [minePhone, setMinePhone] = useState(localStorage.getItem('nw_phone') || '');
+  const [mine, setMine] = useState<MyRequest[]>([]);
 
   useEffect(() => {
     (async () => {
-      const [{ data: l }, { data: s }] = await Promise.all([
-        supabase.rpc('public_listings'),
-        supabase.rpc('public_settings'),
-      ]);
-      setListings((l as Listing[]) || []);
-      const o = (s as any)?.[0] || null;
-      setOrg(o);
-      if (o) applyBrandColors(o.brand_color, o.accent_color);
+      try {
+        const [ls, bs] = await Promise.all([fetchListings(), fetchBuildings()]);
+        setListings(ls); setBuildings(bs);
+      } catch { /* keep empty */ }
+      const { data: s } = await supabase.from('settings').select('org_name, org_name_en, logo_url, whatsapp_number').limit(1).maybeSingle();
+      if (s) {
+        setOrgName(s.org_name || orgName);
+        setOrgEn((s as any).org_name_en || orgEn);
+        setLogo((s as any).logo_url || null);
+        if (s.whatsapp_number) setWa(String(s.whatsapp_number).replace(/\D/g, ''));
+      }
       setLoading(false);
     })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const areas = useMemo(() => Array.from(new Set(listings.map((l) => l.area).filter(Boolean))) as string[], [listings]);
-  const shown = useMemo(() => listings.filter((l) => {
-    if (tab !== 'all' && l.kind !== tab) return false;
-    if (area !== 'all' && l.area !== area) return false;
-    if (maxRent !== 'all' && Number(l.rent) > Number(maxRent)) return false;
-    if (q && !(l.title + ' ' + (l.description || '') + ' ' + l.building_name + ' ' + (l.area || '')).toLowerCase().includes(q.toLowerCase())) return false;
+  useEffect(() => { localStorage.setItem('nw_saved', JSON.stringify(saved)); }, [saved]);
+
+  const open = openId ? listings.find((x) => x.id === openId) || null : null;
+
+  const filtered = useMemo(() => listings.filter((x) => {
+    if (onlyAvailable && !x.available) return false;
+    if (bld && x.building_id !== bld) return false;
+    if (maxRent && Number(x.rent) > Number(maxRent)) return false;
+    if (beds && String(x.bedrooms || '') !== beds) return false;
+    if (q.trim()) {
+      const hay = `${x.title} ${x.building_name} ${x.area} ${x.city}`.toLowerCase();
+      if (!hay.includes(q.trim().toLowerCase())) return false;
+    }
     return true;
-  }), [listings, tab, area, maxRent, q]);
-  const featured = useMemo(() => listings.find((l) => l.available) || listings[0], [listings]);
-  const available = listings.filter((l) => l.available).length;
-  const wa = (org?.whatsapp_number || '').replace(/[^\d]/g, '');
+  }), [listings, q, maxRent, beds, bld, onlyAvailable]);
+
+  const similar = useMemo(() => {
+    if (!open) return [];
+    return listings
+      .filter((x) => x.id !== open.id && x.available && (x.building_id === open.building_id || Math.abs(Number(x.rent) - Number(open.rent)) < Number(open.rent) * 0.35))
+      .slice(0, 3);
+  }, [open, listings]);
+
+  async function submitAsk() {
+    if (!askOpen) return;
+    setSending(true); setAskErr(null);
+    try {
+      await createRequest({
+        unitId: askOpen.kind === 'unit' ? askOpen.id : null,
+        roomId: askOpen.kind === 'room' ? askOpen.id : null,
+        name: form.name, phone: form.phone, email: form.email, message: form.message,
+      });
+      localStorage.setItem('nw_phone', form.phone);
+      setMinePhone(form.phone);
+      setAskDone(L('تم إرسال طلبك. المدير هيراجعه ويتواصل معاك على نفس الرقم.', 'Request sent. The manager will review it and contact you on that number.'));
+      setForm({ name: '', phone: '', email: '', message: '' });
+    } catch (e: any) {
+      const m = String(e?.message || '');
+      setAskErr(m.includes('name') ? L('اكتب اسمك.', 'Enter your name.') : m.includes('phone') ? L('اكتب رقم موبايل صح.', 'Enter a valid phone number.') : L('مش قادر أبعت الطلب، جرب تاني.', 'Could not send the request, try again.'));
+    }
+    setSending(false);
+  }
+
+  async function loadMine(phone: string) {
+    if (!phone) return;
+    localStorage.setItem('nw_phone', phone);
+    try { setMine(await myRequests(phone)); } catch { setMine([]); }
+  }
+
+  const chip = (active: boolean) => `px-3 py-1.5 rounded-full text-[12px] font-semibold whitespace-nowrap transition-colors ${
+    active ? 'bg-primary-900 text-white' : 'bg-white text-gray-600 border border-gray-200 hover:border-accent-400'}`;
+
+  const Card = ({ x }: { x: Listing }) => {
+    const isSaved = saved.includes(`${x.kind}:${x.id}`);
+    return (
+      <div className="group bg-white rounded-2xl border border-gray-100 shadow-card hover:shadow-card-hover transition-all duration-300 overflow-hidden flex flex-col">
+        <div className="relative h-40 overflow-hidden bg-primary-950">
+          <img src={x.photo_url || fallbackPhoto(x.id)} alt={x.title} className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.05]" />
+          <div className="absolute inset-0 bg-gradient-to-t from-primary-950/80 via-primary-950/10 to-transparent" />
+          <span className={`absolute top-2 start-2 px-2 py-0.5 text-[10px] font-semibold rounded-full text-white ${x.available ? 'bg-success-500' : 'bg-primary-900/85'}`}>
+            {x.available ? L('متاحة', 'Available') : L('مؤجرة', 'Rented')}
+          </span>
+          <button
+            onClick={(e) => { e.stopPropagation(); setSaved((s) => (isSaved ? s.filter((i) => i !== `${x.kind}:${x.id}`) : [...s, `${x.kind}:${x.id}`])); }}
+            aria-label={L('حفظ', 'Save')}
+            className="absolute top-2 end-2 w-7 h-7 rounded-full bg-white/90 grid place-items-center">
+            <Heart className={`w-4 h-4 ${isSaved ? 'fill-error-500 text-error-500' : 'text-gray-600'}`} />
+          </button>
+          <div className="absolute bottom-2 start-3 end-3">
+            <p className="text-[15px] font-extrabold text-white truncate">{x.title}</p>
+            <p className="text-[11px] text-white/70 truncate">{x.building_name} · {x.area}</p>
+          </div>
+        </div>
+        <div className="p-3 flex flex-col gap-2 flex-1">
+          <div className="flex items-baseline justify-between">
+            <span className="text-[15px] font-extrabold text-primary-700 tabular-nums">{money(x.rent)}</span>
+            <span className="text-[11px] text-gray-400">{L('/ شهر', '/ month')}</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-gray-500">
+            {x.bedrooms != null && <span className="inline-flex items-center gap-1"><BedDouble className="w-3 h-3" /> {x.bedrooms}</span>}
+            {x.size_sqm != null && <span className="inline-flex items-center gap-1"><Ruler className="w-3 h-3" /> {x.size_sqm} م²</span>}
+            <span className="inline-flex items-center gap-1"><MapPin className="w-3 h-3" /> {x.city}</span>
+          </div>
+          <button onClick={() => { setOpenId(x.id); window.scrollTo(0, 0); }} className="mt-auto pt-2 border-t border-gray-100 text-[12px] font-semibold text-primary-900 inline-flex items-center justify-center gap-1.5 py-1.5 rounded-xl bg-surface-100">
+            {L('التفاصيل', 'Details')} <ArrowLeft className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+    );
+  };
 
   return (
-    <div className="site">
-      <div className="site-nav">
-        <div className="brand">
-          {org?.logo_url ? (
-            <img src={org.logo_url} alt="" style={{ width: 44, height: 44, borderRadius: 13, objectFit: 'contain', background: '#fff' }} />
+    <div className="min-h-screen bg-surface-200" dir={ar ? 'rtl' : 'ltr'}>
+      <header className="sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-gray-200">
+        <div className="max-w-6xl mx-auto px-4 h-14 flex items-center gap-3">
+          <button onClick={() => { setView('list'); setOpenId(null); }} className="flex items-center gap-2 shrink-0">
+            {logo ? <img src={logo} alt="" className="w-8 h-8 object-contain" /> : <div className="w-8 h-8 rounded bg-primary-900" />}
+            <span className="text-start leading-tight hidden sm:block">
+              <span className="block text-[12.5px] font-extrabold text-primary-900">{orgName}</span>
+              <span className="block text-[8.5px] tracking-wide text-gray-500">{orgEn}</span>
+            </span>
+          </button>
+          <div className="flex-1" />
+          <button onClick={() => setView('saved')} className="relative w-9 h-9 grid place-items-center rounded-xl hover:bg-gray-100">
+            <Heart className="w-4 h-4 text-gray-700" />
+            {saved.length > 0 && <span className="absolute -top-0.5 -end-0.5 min-w-4 h-4 px-1 rounded-full bg-error-500 text-white text-[9px] grid place-items-center">{saved.length}</span>}
+          </button>
+          <button onClick={() => { setView('mine'); loadMine(minePhone); }} className="w-9 h-9 grid place-items-center rounded-xl hover:bg-gray-100"><ListChecks className="w-4 h-4 text-gray-700" /></button>
+          <button onClick={toggleTheme} className="w-9 h-9 grid place-items-center rounded-xl hover:bg-gray-100">{theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}</button>
+          <button onClick={toggleLang} className="h-9 px-2.5 rounded-xl hover:bg-gray-100 text-[12px] font-semibold inline-flex items-center gap-1"><Globe className="w-4 h-4" />{ar ? 'EN' : 'ع'}</button>
+          {session ? (
+            <Link to="/" className="h-9 px-3 rounded-xl bg-primary-900 text-white text-[12px] font-semibold inline-flex items-center gap-1.5"><LayoutDashboard className="w-4 h-4" />{L('لوحة التحكم', 'Dashboard')}</Link>
           ) : (
-            <div className="brand-mark" style={{ background: 'var(--navy)' }}>
-              <svg width="22" height="22" viewBox="0 0 64 64" fill="none">
-                <path d="M14 46V28l18-12 18 12v18" stroke="currentColor" strokeWidth="4" strokeLinejoin="round" />
-                <rect x="26" y="34" width="12" height="12" fill="currentColor" />
-              </svg>
+            <Link to="/login" className="h-9 px-3 rounded-xl bg-primary-900 text-white text-[12px] font-semibold inline-flex items-center gap-1.5"><LogIn className="w-4 h-4" />{L('دخول', 'Sign in')}</Link>
+          )}
+        </div>
+      </header>
+
+      {open ? (
+        <div className="max-w-6xl mx-auto px-4 py-4">
+          <button onClick={() => setOpenId(null)} className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-gray-600 mb-3">
+            <ArrowRight className="w-4 h-4" /> {L('رجوع للنتائج', 'Back to results')}
+          </button>
+          <div className="grid lg:grid-cols-3 gap-4">
+            <div className="lg:col-span-2 space-y-4">
+              <div className="rounded-2xl overflow-hidden border border-gray-200 bg-primary-950">
+                <img src={open.photo_url || fallbackPhoto(open.id)} alt={open.title} className="w-full h-64 sm:h-80 object-cover" />
+              </div>
+              <div className="bg-white rounded-2xl border border-gray-200 p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h1 className="text-lg font-extrabold text-primary-900">{open.title}</h1>
+                    <p className="text-[12.5px] text-gray-500 mt-0.5">{open.building_name} · {open.area} · {open.city}</p>
+                  </div>
+                  <div className="text-end">
+                    <p className="text-lg font-extrabold text-primary-700 tabular-nums">{money(open.rent)}</p>
+                    <p className="text-[11px] text-gray-400">{L('/ شهر', '/ month')}</p>
+                  </div>
+                </div>
+                {open.description && <p className="text-[13px] text-gray-700 leading-relaxed mt-3">{open.description}</p>}
+                <div className="flex flex-wrap gap-1.5 mt-3">
+                  {(open.amenities || []).map((a) => (
+                    <span key={a} className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-accent-50 border border-accent-200 text-[11.5px] text-accent-800"><Check className="w-3 h-3" />{a}</span>
+                  ))}
+                </div>
+                <div className="grid grid-cols-3 gap-2 mt-4 text-center">
+                  <div className="rounded-xl bg-surface-100 py-2"><p className="text-[10.5px] text-gray-500">{L('غرف نوم', 'Bedrooms')}</p><p className="text-[13px] font-bold text-primary-900">{open.bedrooms ?? '—'}</p></div>
+                  <div className="rounded-xl bg-surface-100 py-2"><p className="text-[10.5px] text-gray-500">{L('المساحة', 'Size')}</p><p className="text-[13px] font-bold text-primary-900">{open.size_sqm ?? '—'} م²</p></div>
+                  <div className="rounded-xl bg-surface-100 py-2"><p className="text-[10.5px] text-gray-500">{L('الحالة', 'Status')}</p><p className="text-[13px] font-bold text-primary-900">{open.available ? L('متاحة', 'Available') : L('مؤجرة', 'Rented')}</p></div>
+                </div>
+              </div>
+              {open.lat && open.lng && (
+                <div className="bg-white rounded-2xl border border-gray-200 p-3">
+                  <p className="text-[12.5px] font-bold text-primary-900 mb-2">{L('الموقع على الخريطة', 'Location')}</p>
+                  <MapView points={[{ id: open.id, lat: open.lat, lng: open.lng, label: open.title, sub: open.building_name }]} height={260} />
+                </div>
+              )}
+              {similar.length > 0 && (
+                <div>
+                  <p className="text-[13px] font-bold text-primary-900 mb-2">{L('وحدات مشابهة قريبة', 'Similar units nearby')}</p>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">{similar.map((s) => <Card key={s.id} x={s} />)}</div>
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-3 lg:sticky lg:top-20 self-start">
+              <div className="bg-white rounded-2xl border border-gray-200 p-4 space-y-2">
+                <button onClick={() => { setAskOpen(open); setAskDone(null); setAskErr(null); }} disabled={!open.available}
+                  className="w-full py-2.5 rounded-xl bg-accent-500 text-primary-950 text-[13px] font-extrabold disabled:opacity-50">
+                  {L('أنا عايز أستأجر', 'I want to rent this')}
+                </button>
+                <a href={waLink(wa, L(`مرحباً، مهتم بـ${open.title} — ${open.building_name}، ${money(open.rent)} شهرياً.`, `Hello, I am interested in ${open.title} — ${open.building_name}, ${money(open.rent)} per month.`))}
+                  target="_blank" rel="noreferrer"
+                  className="w-full py-2.5 rounded-xl bg-[#25D366] text-[#06301A] text-[13px] font-bold inline-flex items-center justify-center gap-2">
+                  <MessageCircle className="w-4 h-4" /> {L('واتساب', 'WhatsApp')}
+                </a>
+                <p className="text-[10.5px] text-gray-500 text-center pt-1">{L('الطلب يوصل للإدارة مباشرة من غير ما تسيب التطبيق.', 'The request goes straight to the manager, without leaving the app.')}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : view === 'map' ? (
+        <div className="max-w-6xl mx-auto px-4 py-4">
+          <div className="flex items-center justify-between mb-3">
+            <h1 className="text-lg font-extrabold text-primary-900">{L('الخريطة', 'Map')}</h1>
+            <button onClick={() => setView('list')} className={chip(false)}>{L('قائمة', 'List')}</button>
+          </div>
+          <MapView height={460} points={buildings.filter((b) => b.lat && b.lng).map((b) => ({
+            id: b.id, lat: b.lat as number, lng: b.lng as number, label: b.name, sub: `${b.available} ${L('متاحة', 'available')} · ${b.area}`,
+          }))} />
+          <div className="grid sm:grid-cols-3 gap-3 mt-3">
+            {buildings.map((b) => (
+              <button key={b.id} onClick={() => { setBld(b.id); setView('list'); }} className="text-start bg-white rounded-2xl border border-gray-200 p-3 hover:border-accent-400">
+                <p className="text-[13px] font-bold text-primary-900">{b.name}</p>
+                <p className="text-[11.5px] text-gray-500">{b.area} · {b.available} {L('وحدة متاحة', 'available')}</p>
+                {b.rent_from && <p className="text-[12px] font-semibold text-primary-700 mt-1">{L('من ', 'from ')}{money(b.rent_from)}</p>}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : view === 'mine' ? (
+        <div className="max-w-3xl mx-auto px-4 py-5">
+          <h1 className="text-lg font-extrabold text-primary-900 mb-1">{L('طلباتي', 'My requests')}</h1>
+          <p className="text-[12px] text-gray-500 mb-3">{L('اكتب نفس الرقم اللي بعت بيه الطلب.', 'Enter the phone number you used for the request.')}</p>
+          <div className="flex gap-2 mb-4">
+            <input value={minePhone} onChange={(e) => setMinePhone(e.target.value)} placeholder="+971 50 000 0000" dir="ltr"
+              className="flex-1 px-3 py-2 rounded-xl border border-gray-300 text-[13px] bg-white" />
+            <button onClick={() => loadMine(minePhone)} className="px-4 py-2 rounded-xl bg-primary-900 text-white text-[12.5px] font-semibold">{L('عرض', 'Show')}</button>
+          </div>
+          {mine.length === 0 ? (
+            <p className="text-[12.5px] text-gray-500">{L('مفيش طلبات بالرقم ده.', 'No requests for this number.')}</p>
+          ) : (
+            <div className="space-y-2">
+              {mine.map((r) => (
+                <div key={r.id} className="bg-white rounded-2xl border border-gray-200 p-3 flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-[13px] font-bold text-primary-900">{r.title} · {r.building_name}</p>
+                    <p className="text-[11.5px] text-gray-500">{fmtDateShort(r.created_at)} · {money(r.rent)}</p>
+                  </div>
+                  <span className={`px-2 py-1 rounded-full text-[11px] font-semibold ${
+                    r.status === 'pending' ? 'bg-warning-50 text-warning-700' : r.status === 'approved' ? 'bg-primary-50 text-primary-700' : r.status === 'rented' ? 'bg-success-50 text-success-700' : 'bg-error-50 text-error-700'}`}>
+                    {r.status === 'pending' ? L('قيد المراجعة', 'Pending') : r.status === 'approved' ? L('تمت الموافقة', 'Approved') : r.status === 'rented' ? L('تم التأجير', 'Rented') : L('مرفوض', 'Rejected')}
+                  </span>
+                </div>
+              ))}
             </div>
           )}
-          <div>
-            <div className="brand-name" style={{ color: 'var(--navy)' }}>{org?.org_name || 'أملاك'}</div>
-            <div className="brand-sub" style={{ color: 'var(--muted)' }}>شقق وغرف للإيجار في الإمارات</div>
-          </div>
         </div>
-        <div style={{ display: 'flex', gap: 10 }}>
-          <button className="pref-btn" onClick={toggleLang}><Languages size={13} /> {t('language', lang)}</button>
-          <button className="pref-btn" onClick={toggleTheme}>{theme === 'dark' ? <Sun size={13} /> : <Moon size={13} />}</button>
-          <a className="btn btn-ghost site-admin-link" href="#/login">{t('admin_login', lang)}</a>
-          {wa && <a className="btn btn-wa" href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer"><MessageCircle size={16} /> واتساب</a>}
+      ) : view === 'saved' ? (
+        <div className="max-w-6xl mx-auto px-4 py-5">
+          <h1 className="text-lg font-extrabold text-primary-900 mb-3">{L('المحفوظات', 'Saved units')}</h1>
+          {saved.length === 0 ? <p className="text-[12.5px] text-gray-500">{L('لسه محفظتش وحدات.', 'Nothing saved yet.')}</p> : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {listings.filter((x) => saved.includes(`${x.kind}:${x.id}`)).map((x) => <Card key={x.id} x={x} />)}
+            </div>
+          )}
         </div>
-      </div>
-
-      <div className="site-hero">
-        <div>
-          <div className="badge gold" style={{ marginBottom: 14 }}>متاح الآن {available} وحدة</div>
-          <h1>{t('hero_title', lang)}</h1>
-          <p>{t('hero_sub', lang)}</p>
-          <div className="hero-stats">
-            <div className="hero-stat"><b>{listings.length}</b><span>{t('units_listed', lang)}</span></div>
-            <div className="hero-stat"><b>{new Set(listings.map((l) => l.building_name)).size}</b><span>{t('buildings_count', lang)}</span></div>
-            <div className="hero-stat"><b>{new Set(listings.map((l) => l.area)).size}</b><span>{t('areas_count', lang)}</span></div>
-          </div>
-        </div>
-        <div className="hero-visual">
-          <div>
-            <div style={{ fontSize: 12, color: '#A9BFD1', marginBottom: 8 }}>{featured ? (featured.kind === 'unit' ? 'شقة معروضة الآن' : 'غرفة معروضة الآن') : 'وحدات للإيجار'}</div>
-            <div style={{ fontSize: 22, fontWeight: 700, lineHeight: 1.5 }}>
-              {featured ? <>{featured.title}<br /><span style={{ fontSize: 14, color: '#A9BFD1', fontWeight: 500 }}>{featured.building_name} · {featured.area}، {featured.city}</span></> : <>شقق وغرف مفروشة بإيجار شهري</>}
+      ) : (
+        <>
+          <div className="bg-primary-900 text-white">
+            <div className="max-w-6xl mx-auto px-4 pt-8 pb-6">
+              <h1 className="text-2xl sm:text-3xl font-extrabold">{L('وحدات للإيجار في العين', 'Units for rent in Al Ain')}</h1>
+              <p className="text-[12.5px] text-white/70 mt-1">{L('شقق وغرف مفروشة — إيجار شهري بالدرهم، والطلب من هنا مباشرة.', 'Apartments and furnished rooms — monthly rent in dirhams, request it right here.')}</p>
+              <div className="mt-4 flex flex-col sm:flex-row gap-2">
+                <div className="relative flex-1">
+                  <Search className="w-4 h-4 absolute top-1/2 -translate-y-1/2 start-3 text-gray-400" />
+                  <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={L('ابحث بمنطقة أو مبنى', 'Search area or building')}
+                    className="w-full ps-9 pe-3 py-2.5 rounded-xl bg-white text-gray-900 text-[13px] border-0" />
+                </div>
+                <button onClick={() => setView('map')} className="px-4 py-2.5 rounded-xl bg-accent-500 text-primary-950 text-[13px] font-bold inline-flex items-center justify-center gap-2">
+                  <MapIcon className="w-4 h-4" /> {L('على الخريطة', 'On the map')}
+                </button>
+              </div>
             </div>
           </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
+
+          <div className="max-w-6xl mx-auto px-4 py-4">
+            <div className="flex gap-2 overflow-x-auto pb-2 mb-3">
+              <button onClick={() => setBld('')} className={chip(bld === '')}>{L('كل المباني', 'All buildings')}</button>
+              {buildings.map((b) => <button key={b.id} onClick={() => setBld(b.id)} className={chip(bld === b.id)}>{b.name}</button>)}
+              <span className="w-px bg-gray-300 mx-1 shrink-0" />
+              <select value={maxRent} onChange={(e) => setMaxRent(e.target.value)} className="px-3 py-1.5 rounded-full text-[12px] font-semibold bg-white border border-gray-200">
+                <option value="">{L('أي إيجار', 'Any rent')}</option>
+                <option value="2000">{L('حتى 2,000 درهم', 'up to 2,000 dirhams')}</option>
+                <option value="4000">{L('حتى 4,000 درهم', 'up to 4,000 dirhams')}</option>
+                <option value="7000">{L('حتى 7,000 درهم', 'up to 7,000 dirhams')}</option>
+              </select>
+              <select value={beds} onChange={(e) => setBeds(e.target.value)} className="px-3 py-1.5 rounded-full text-[12px] font-semibold bg-white border border-gray-200">
+                <option value="">{L('أي عدد غرف', 'Any bedrooms')}</option>
+                <option value="1">{L('غرفة واحدة', '1 bedroom')}</option>
+                <option value="2">{L('غرفتين', '2 bedrooms')}</option>
+                <option value="3">{L('3 غرف', '3 bedrooms')}</option>
+              </select>
+              <button onClick={() => setOnlyAvailable((v) => !v)} className={chip(onlyAvailable)}>{L('المتاح فقط', 'Available only')}</button>
+            </div>
+
+            <div className="flex items-center justify-between mb-3">
+              <p className="text-[12px] text-gray-500">{filtered.length} {L('وحدة', 'units')}</p>
+              <div className="flex items-center gap-1.5">
+                <button onClick={() => setView('list')} className={chip(true)}>{L('قائمة', 'List')}</button>
+                <button onClick={() => setView('map')} className={chip(false)}>{L('خريطة', 'Map')}</button>
+              </div>
+            </div>
+
+            {loading ? <p className="text-[13px] text-gray-500">{L('جاري التحميل…', 'Loading…')}</p> : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-4">
+                {filtered.map((x) => <Card key={x.id} x={x} />)}
+              </div>
+            )}
+            {!loading && filtered.length === 0 && <p className="text-[13px] text-gray-500 py-10 text-center">{L('مفيش وحدات بالفلتر ده.', 'No units match this filter.')}</p>}
+          </div>
+        </>
+      )}
+
+      <footer className="mt-8 border-t border-gray-200 bg-white">
+        <div className="max-w-6xl mx-auto px-4 py-6 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            {logo ? <img src={logo} alt="" className="w-7 h-7 object-contain" /> : null}
             <div>
-              <div style={{ fontSize: 12, color: '#A9BFD1' }}>الإيجار الشهري</div>
-              <div style={{ fontSize: 26, fontWeight: 700, color: '#E7C877' }}>{money(featured?.rent ?? 1400)}</div>
-            </div>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-              <span className="badge" style={{ background: 'rgba(255,255,255,.12)', color: '#fff', borderColor: 'transparent' }}>{featured?.bedrooms ? featured.bedrooms + ' غرف' : 'مفروشة'}</span>
-              <span className="badge" style={{ background: 'rgba(255,255,255,.12)', color: '#fff', borderColor: 'transparent' }}>إيجار شهري</span>
+              <p className="text-[12px] font-bold text-primary-900">{orgName}</p>
+              <p className="text-[9px] tracking-wide text-gray-500">{orgEn}</p>
             </div>
           </div>
+          <div className="flex items-center gap-3 text-[11.5px] text-gray-500">
+            <span>{L('بيانات تجريبية', 'Demo data')}</span>
+            <a href={waLink(wa, L('مرحباً، عايز أستفسر عن وحدات للإيجار.', 'Hello, I would like to ask about a rental unit.'))} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold text-primary-900">
+              <MessageCircle className="w-3.5 h-3.5" /> +971 56 309 9935
+            </a>
+          </div>
         </div>
-      </div>
+      </footer>
 
-      <div className="site-filters">
-        <div className="segmented" style={{ background: '#fff' }}>
-          <button className={tab === 'all' ? 'on' : ''} onClick={() => setTab('all')}>{t('all', lang)}</button>
-          <button className={tab === 'unit' ? 'on' : ''} onClick={() => setTab('unit')}>{t('apartments', lang)}</button>
-          <button className={tab === 'room' ? 'on' : ''} onClick={() => setTab('room')}>{t('rooms', lang)}</button>
-        </div>
-        <select className="input site-select" value={area} onChange={(e) => setArea(e.target.value)}>
-          <option value="all">{t('all_areas', lang)}</option>
-          {areas.map((a) => <option key={a} value={a}>{a}</option>)}
-        </select>
-        <select className="input site-select" value={maxRent} onChange={(e) => setMaxRent(e.target.value)}>
-          <option value="all">{t('any_price', lang)}</option>
-          <option value="1500">حتى 1,500 د.إ</option>
-          <option value="2500">حتى 2,500 د.إ</option>
-          <option value="5000">حتى 5,000 د.إ</option>
-          <option value="8000">حتى 8,000 د.إ</option>
-        </select>
-        <input className="input site-select" style={{ flex: 1, minWidth: 180 }} placeholder={t('search_placeholder', lang)} value={q} onChange={(e) => setQ(e.target.value)} />
-        <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>{shown.length} وحدة · الأسعار بالدرهم شهرياً</div>
-      </div>
-
-      <div className="listing-grid">
-        {loading && [1, 2, 3].map((i) => <div key={i} className="listing"><div className="listing-top" /><div className="listing-body"><div className="skeleton" style={{ width: '60%' }} /><div className="skeleton" style={{ width: '80%' }} /></div></div>)}
-        {!loading && shown.length === 0 && <div style={{ gridColumn: '1/-1', textAlign: 'center', padding: 40, color: 'var(--muted)' }}>مفيش وحدات معروضة حالياً.</div>}
-        {shown.map((l) => (
-          <div className="listing" key={l.kind + l.id}>
-            <div className="listing-top">
-              <span className="badge" style={{ color: l.available ? 'var(--ok)' : 'var(--warn)' }}>
-                {l.available ? t('available_now', lang) : t('reserved', lang)}
-              </span>
+      {askOpen && (
+        <div className="fixed inset-0 z-50 bg-primary-950/50 grid place-items-center p-4" onClick={() => setAskOpen(null)}>
+          <div className="w-full max-w-sm bg-white rounded-2xl p-4" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-start justify-between mb-2">
               <div>
-                <div style={{ fontSize: 11, color: '#A9BFD1' }}>{l.kind === 'unit' ? 'شقة كاملة' : 'غرفة'}</div>
-                <div style={{ fontSize: 17, fontWeight: 700 }}>{l.building_name}</div>
+                <p className="text-[14px] font-extrabold text-primary-900">{L('طلب استئجار', 'Rental request')}</p>
+                <p className="text-[11.5px] text-gray-500">{askOpen.title} · {askOpen.building_name}</p>
               </div>
+              <button onClick={() => setAskOpen(null)} className="w-7 h-7 grid place-items-center rounded-lg hover:bg-gray-100"><X className="w-4 h-4" /></button>
             </div>
-            <div className="listing-body">
-              <div style={{ fontWeight: 700, fontSize: 15 }}>{l.title}</div>
-              {l.description && <div style={{ fontSize: 12.5, color: 'var(--muted)', lineHeight: 1.8 }}>{l.description}</div>}
-              <div className="listing-meta">
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><MapPin size={12} /> {l.area}، {l.city}</span>
-                {l.bedrooms != null && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><BedDouble size={12} /> {l.bedrooms} غرف</span>}
-                {l.size_sqm != null && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><Ruler size={12} /> {l.size_sqm} م²</span>}
+            {askDone ? (
+              <div className="py-4 text-center">
+                <div className="w-10 h-10 rounded-full bg-success-50 text-success-700 grid place-items-center mx-auto mb-2"><Check className="w-5 h-5" /></div>
+                <p className="text-[12.5px] text-gray-700">{askDone}</p>
+                <button onClick={() => { setAskOpen(null); setView('mine'); loadMine(minePhone); }} className="mt-3 w-full py-2 rounded-xl bg-primary-900 text-white text-[12.5px] font-semibold">{L('متابعة الطلب', 'Track request')}</button>
               </div>
-              <div style={{ marginTop: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: 12 }}>
-                <div className="listing-price">{money(l.rent)} <span>/ {t('per_month', lang)}</span></div>
-                {wa ? (
-                  <a className="btn btn-gold btn-sm" href={`https://wa.me/${wa}?text=${encodeURIComponent(`مرحباً، مهتم بـ${l.title} في ${l.area}`)}`} target="_blank" rel="noreferrer">
-                    <MessageCircle size={14} /> {t('enquiry', lang)}
-                  </a>
-                ) : null}
+            ) : (
+              <div className="space-y-2">
+                <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder={L('الاسم', 'Name')} className="w-full px-3 py-2 rounded-xl border border-gray-300 text-[13px]" />
+                <input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder={L('رقم الموبايل', 'Phone number')} dir="ltr" className="w-full px-3 py-2 rounded-xl border border-gray-300 text-[13px]" />
+                <input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder={L('الإيميل (اختياري)', 'Email (optional)')} dir="ltr" className="w-full px-3 py-2 rounded-xl border border-gray-300 text-[13px]" />
+                <textarea value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} placeholder={L('ملاحظة (اختياري)', 'Note (optional)')} rows={2} className="w-full px-3 py-2 rounded-xl border border-gray-300 text-[13px]" />
+                {askErr && <p className="text-[11.5px] text-error-600">{askErr}</p>}
+                <button onClick={submitAsk} disabled={sending} className="w-full py-2.5 rounded-xl bg-accent-500 text-primary-950 text-[13px] font-extrabold disabled:opacity-60">
+                  {sending ? L('جاري الإرسال…', 'Sending…') : L('إرسال الطلب', 'Send request')}
+                </button>
               </div>
-            </div>
+            )}
           </div>
-        ))}
-      </div>
-
-      <div style={{ background: '#0F2B46', color: '#fff', padding: '34px' }}>
-        <div style={{ maxWidth: 1240, margin: '0 auto', display: 'flex', justifyContent: 'space-between', gap: 20, flexWrap: 'wrap', alignItems: 'center' }}>
-          <div>
-            <div style={{ fontSize: 20, fontWeight: 700 }}>عندك استفسار عن وحدة؟</div>
-            <div style={{ color: '#A9BFD1', fontSize: 13, marginTop: 6, display: 'flex', alignItems: 'center', gap: 8 }}>
-              <CheckCircle2 size={14} /> رد سريع على واتساب · معاينة في نفس اليوم
-            </div>
-          </div>
-          {wa && <a className="btn btn-wa" href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer"><MessageCircle size={16} /> واتساب</a>}
         </div>
-      </div>
-      <div style={{ textAlign: 'center', padding: '18px', fontSize: 11.5, color: 'var(--muted)' }}>
-        {org?.org_name || 'أملاك'} · إدارة عقارات في الإمارات
-      </div>
+      )}
     </div>
   );
 }
