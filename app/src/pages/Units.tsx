@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Building2, BedDouble, Ruler, MessageCircle, Plus, MapPin, MapPinned } from 'lucide-react';
+import { Building2, BedDouble, Ruler, MessageCircle, Plus, MapPin, MapPinned, Pencil, Upload, Trash2 } from 'lucide-react';
 import MapView from '@/components/MapView';
 import { supabase } from '@/lib/supabase';
 import { usePrefs } from '@/lib/prefs';
@@ -32,6 +32,62 @@ export default function Units() {
   const [loc, setLoc] = useState<Row | null>(null);
   const [pin, setPin] = useState<{ lat: number; lng: number } | null>(null);
   const [saving, setSaving] = useState(false);
+  const [edit, setEdit] = useState<Row | null>(null);
+  const [ef, setEf] = useState<any>({ title: '', rent: '', bedrooms: '', size: '', amenities: '', visible: true, photos: [] as string[] });
+  const [uploading, setUploading] = useState(false);
+  const [saveMsg, setSaveMsg] = useState<string | null>(null);
+
+  async function openEdit(r: Row) {
+    const table = r.kind === 'unit' ? 'units' : 'rooms';
+    const { data } = await supabase.from(table).select('*').eq('id', r.id).single();
+    const d: any = data || {};
+    setEf({
+      title: d.listing_title || '', rent: d.monthly_rent ?? '', bedrooms: d.bedrooms ?? '',
+      size: d.size_sqm ?? '', amenities: (d.amenities || []).join('، '), visible: !!d.listing_visible,
+      photos: d.photos || [],
+    });
+    setSaveMsg(null);
+    setEdit(r);
+  }
+
+  async function uploadPhotos(files: FileList | null) {
+    if (!files || !edit) return;
+    setUploading(true);
+    const added: string[] = [];
+    for (const f of Array.from(files)) {
+      const path = `units/${edit.id}/${Date.now()}-${f.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+      const { error } = await supabase.storage.from('brand').upload(path, f, { upsert: true });
+      if (!error) {
+        const { data } = supabase.storage.from('brand').getPublicUrl(path);
+        if (data?.publicUrl) added.push(data.publicUrl);
+      }
+    }
+    setEf((v: any) => ({ ...v, photos: [...v.photos, ...added] }));
+    setUploading(false);
+  }
+
+  async function saveEdit() {
+    if (!edit) return;
+    setSaving(true);
+    const table = edit.kind === 'unit' ? 'units' : 'rooms';
+    const patch: any = {
+      listing_title: ef.title || null,
+      monthly_rent: ef.rent === '' ? null : Number(ef.rent),
+      listing_visible: ef.visible,
+      photos: ef.photos,
+      photo_url: ef.photos[0] || null,
+    };
+    if (edit.kind === 'unit') {
+      patch.bedrooms = ef.bedrooms === '' ? null : Number(ef.bedrooms);
+      patch.size_sqm = ef.size === '' ? null : Number(ef.size);
+      patch.amenities = ef.amenities ? ef.amenities.split(/[،,]/).map((x: string) => x.trim()).filter(Boolean) : [];
+    }
+    const { error } = await supabase.from(table).update(patch).eq('id', edit.id);
+    setSaving(false);
+    if (error) { setSaveMsg(error.message); return; }
+    setEdit(null);
+    setRows((prev) => prev.map((x) => (x.id === edit.id ? { ...x, rent: Number(patch.monthly_rent || 0) } : x)));
+  }
 
   useEffect(() => {
     (async () => {
@@ -119,6 +175,9 @@ export default function Units() {
               {r.status === 'occupied' && r.contractEnd && (
                 <p className="text-[11.5px] text-gray-600">{ar ? 'العقد حتى ' : 'Contract to '}{r.contractEnd}</p>
               )}
+              <button onClick={() => openEdit(r)} className="inline-flex items-center gap-1 text-[11px] font-semibold text-gray-500 hover:text-primary-900">
+                <Pencil className="w-3.5 h-3.5" /> {ar ? 'تعديل' : 'Edit'}
+              </button>
               {r.kind === 'unit' && (
                 <button onClick={() => { setLoc(r); setPin(r.lat && r.lng ? { lat: r.lat, lng: r.lng } : null); }}
                   className={`inline-flex items-center gap-1 text-[11px] font-semibold ${r.lat ? 'text-success-700' : 'text-gray-500 hover:text-primary-900'}`}>
@@ -142,6 +201,64 @@ export default function Units() {
       </div>
 
       {shown.length === 0 && <div className="text-center py-16 text-gray-500 text-sm">{ar ? 'مفيش وحدات بالفلتر ده.' : 'No units match this filter.'}</div>}
+
+      {edit && (
+        <div className="fixed inset-0 z-50 bg-primary-950/50 grid place-items-center p-4 overflow-y-auto" onClick={() => setEdit(null)}>
+          <div className="w-full max-w-lg bg-white rounded-2xl p-4 my-8" onClick={(e) => e.stopPropagation()}>
+            <p className="text-[14px] font-extrabold text-primary-900">{ar ? 'تعديل ' : 'Edit '}{edit.kind === 'unit' ? (ar ? 'الشقة' : 'apartment') : (ar ? 'الغرفة' : 'room')} · {edit.code}</p>
+            <div className="grid grid-cols-2 gap-2 mt-3">
+              <label className="text-[11px] text-gray-500 col-span-2">{ar ? 'العنوان المعروض' : 'Public title'}
+                <input value={ef.title} onChange={(e) => setEf({ ...ef, title: e.target.value })} className="mt-1 w-full px-2.5 py-2 rounded-xl border border-gray-300 text-[12.5px]" />
+              </label>
+              <label className="text-[11px] text-gray-500">{ar ? 'الإيجار الشهري (درهم)' : 'Monthly rent (dirhams)'}
+                <input type="number" value={ef.rent} onChange={(e) => setEf({ ...ef, rent: e.target.value })} className="mt-1 w-full px-2.5 py-2 rounded-xl border border-gray-300 text-[12.5px]" />
+              </label>
+              {edit.kind === 'unit' ? (
+                <label className="text-[11px] text-gray-500">{ar ? 'عدد غرف النوم' : 'Bedrooms'}
+                  <input type="number" value={ef.bedrooms} onChange={(e) => setEf({ ...ef, bedrooms: e.target.value })} className="mt-1 w-full px-2.5 py-2 rounded-xl border border-gray-300 text-[12.5px]" />
+                </label>
+              ) : <div />}
+              {edit.kind === 'unit' && (
+                <>
+                  <label className="text-[11px] text-gray-500">{ar ? 'المساحة (م²)' : 'Size (sqm)'}
+                    <input type="number" value={ef.size} onChange={(e) => setEf({ ...ef, size: e.target.value })} className="mt-1 w-full px-2.5 py-2 rounded-xl border border-gray-300 text-[12.5px]" />
+                  </label>
+                  <label className="text-[11px] text-gray-500">{ar ? 'المميزات (بينهم فاصلة)' : 'Amenities (comma separated)'}
+                    <input value={ef.amenities} onChange={(e) => setEf({ ...ef, amenities: e.target.value })} className="mt-1 w-full px-2.5 py-2 rounded-xl border border-gray-300 text-[12.5px]" />
+                  </label>
+                </>
+              )}
+            </div>
+            <label className="mt-3 flex items-center gap-2 text-[12px] text-gray-700">
+              <input type="checkbox" checked={ef.visible} onChange={(e) => setEf({ ...ef, visible: e.target.checked })} />
+              {ar ? 'ظاهرة في الصفحة العامة' : 'Visible on the public page'}
+            </label>
+
+            <div className="mt-3">
+              <p className="text-[11px] text-gray-500 mb-1">{ar ? 'الصور' : 'Photos'} ({ef.photos.length})</p>
+              <div className="flex flex-wrap gap-2">
+                {ef.photos.map((u: string) => (
+                  <div key={u} className="relative w-16 h-16 rounded-lg overflow-hidden border border-gray-200">
+                    <img src={u} alt="" className="w-full h-full object-cover" />
+                    <button onClick={() => setEf({ ...ef, photos: ef.photos.filter((x: string) => x !== u) })} className="absolute top-0.5 end-0.5 w-5 h-5 rounded bg-white/90 grid place-items-center"><Trash2 className="w-3 h-3 text-error-600" /></button>
+                  </div>
+                ))}
+                <label className="w-16 h-16 rounded-lg border border-dashed border-gray-300 grid place-items-center cursor-pointer text-gray-400">
+                  <Upload className="w-4 h-4" />
+                  <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => uploadPhotos(e.target.files)} />
+                </label>
+              </div>
+              {uploading && <p className="text-[11px] text-gray-500 mt-1">{ar ? 'جاري رفع الصور…' : 'Uploading…'}</p>}
+            </div>
+
+            {saveMsg && <p className="text-[11.5px] text-error-600 mt-2">{saveMsg}</p>}
+            <div className="flex gap-2 mt-3">
+              <button onClick={saveEdit} disabled={saving} className="flex-1 py-2.5 rounded-xl bg-primary-900 text-white text-[12.5px] font-semibold disabled:opacity-60">{saving ? (ar ? 'جاري الحفظ…' : 'Saving…') : (ar ? 'حفظ' : 'Save')}</button>
+              <button onClick={() => setEdit(null)} className="px-4 py-2.5 rounded-xl border border-gray-300 text-[12.5px] font-semibold">{ar ? 'إلغاء' : 'Cancel'}</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {loc && (
         <div className="fixed inset-0 z-50 bg-primary-950/50 grid place-items-center p-4" onClick={() => setLoc(null)}>
