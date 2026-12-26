@@ -2,13 +2,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Search, MapPin, BedDouble, Ruler, Heart, MessageCircle, ArrowRight, ArrowLeft,
-  LayoutGrid, Map as MapIcon, Globe, Moon, Sun, Check, X, ListChecks, LogIn, LayoutDashboard,
+  LayoutGrid, Map as MapIcon, Globe, Moon, Sun, Check, X, ListChecks, LogIn, LayoutDashboard, UserRound,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { usePrefs } from '@/lib/prefs';
 import { useAuth } from '@/lib/auth';
 import { money, waLink, fmtDateShort } from '@/lib/format';
-import { fetchListings, fetchBuildings, createRequest, myRequests, type Listing, type PubBuilding, type MyRequest } from '@/lib/publicApi';
+import { fetchListings, fetchBuildings, createRequest, myRequests, tenantAccount, type Listing, type PubBuilding, type MyRequest, type TenantAccount } from '@/lib/publicApi';
 import MapView from '@/components/MapView';
 
 const IMG_BASE = `${import.meta.env.VITE_SUPABASE_URL}/storage/v1/object/public/brand/units/`;
@@ -40,7 +40,10 @@ export default function PublicSite() {
   const [logo, setLogo] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const [view, setView] = useState<'list' | 'map' | 'saved' | 'mine'>('list');
+  const [view, setView] = useState<'list' | 'map' | 'saved' | 'mine' | 'account'>('list');
+  const [acctPhone, setAcctPhone] = useState(localStorage.getItem('nw_phone') || '');
+  const [acct, setAcct] = useState<TenantAccount | null>(null);
+  const [acctErr, setAcctErr] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [saved, setSaved] = useState<string[]>(loadSaved());
   const [q, setQ] = useState('');
@@ -187,6 +190,7 @@ export default function PublicSite() {
             {saved.length > 0 && <span className="absolute -top-0.5 -end-0.5 min-w-4 h-4 px-1 rounded-full bg-error-500 text-white text-[9px] grid place-items-center">{saved.length}</span>}
           </button>
           <button onClick={() => { setView('mine'); loadMine(minePhone); }} className="w-9 h-9 grid place-items-center rounded-xl hover:bg-gray-100"><ListChecks className="w-4 h-4 text-gray-700" /></button>
+          <button onClick={() => setView('account')} className="w-9 h-9 grid place-items-center rounded-xl hover:bg-gray-100"><UserRound className="w-4 h-4 text-gray-700" /></button>
           <button onClick={toggleTheme} className="w-9 h-9 grid place-items-center rounded-xl hover:bg-gray-100">{theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}</button>
           <button onClick={toggleLang} className="h-9 px-2.5 rounded-xl hover:bg-gray-100 text-[12px] font-semibold inline-flex items-center gap-1"><Globe className="w-4 h-4" />{ar ? 'EN' : 'ع'}</button>
           {session ? (
@@ -289,6 +293,75 @@ export default function PublicSite() {
               </button>
             ))}
           </div>
+        </div>
+      ) : view === 'account' ? (
+        <div className="max-w-3xl mx-auto px-4 py-5">
+          <h1 className="text-lg font-extrabold text-primary-900 mb-1">{L('حسابي', 'My account')}</h1>
+          <p className="text-[12px] text-gray-500 mb-3">{L('شوف عقدك ومدفوعاتك — للقراءة فقط.', 'Your contract and payments — read only.')}</p>
+          <div className="flex gap-2 mb-4">
+            <input value={acctPhone} onChange={(e) => setAcctPhone(e.target.value)} placeholder="+971 50 000 0000" dir="ltr"
+              className="flex-1 px-3 py-2 rounded-xl border border-gray-300 text-[13px] bg-white" />
+            <button onClick={async () => {
+              setAcctErr(null); setAcct(null);
+              try {
+                const a = await tenantAccount(acctPhone);
+                localStorage.setItem('nw_phone', acctPhone);
+                if (!a?.tenant) setAcctErr(L('مفيش عقد بالرقم ده.', 'No tenancy for this number.'));
+                else setAcct(a);
+              } catch { setAcctErr(L('مش قادر أجيب البيانات، جرب تاني.', 'Could not load the data, try again.')); }
+            }} className="px-4 py-2 rounded-xl bg-primary-900 text-white text-[12.5px] font-semibold">{L('عرض', 'Show')}</button>
+          </div>
+          {acctErr && <p className="text-[12.5px] text-gray-500">{acctErr}</p>}
+          {acct?.tenant && (
+            <div className="space-y-3">
+              <div className="bg-white rounded-2xl border border-gray-200 p-4">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <p className="text-[14px] font-extrabold text-primary-900">{acct.tenant.name}</p>
+                    <p className="text-[11.5px] text-gray-500">{acct.tenant.building} · {acct.tenant.unit} · {acct.tenant.room}</p>
+                  </div>
+                  <span className={`px-2 py-0.5 rounded-full text-[10.5px] font-semibold ${acct.tenant.status === 'active' ? 'bg-success-50 text-success-700' : 'bg-gray-100 text-gray-600'}`}>
+                    {acct.tenant.status === 'active' ? L('عقد ساري', 'Active') : L('منتهي', 'Ended')}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3 text-center">
+                  <div className="rounded-xl bg-surface-100 py-2"><p className="text-[10.5px] text-gray-500">{L('من', 'From')}</p><p className="text-[12px] font-bold text-primary-900">{fmtDateShort(acct.tenant.start)}</p></div>
+                  <div className="rounded-xl bg-surface-100 py-2"><p className="text-[10.5px] text-gray-500">{L('إلى', 'To')}</p><p className="text-[12px] font-bold text-primary-900">{fmtDateShort(acct.tenant.end)}</p></div>
+                  <div className="rounded-xl bg-surface-100 py-2"><p className="text-[10.5px] text-gray-500">{L('الإيجار', 'Rent')}</p><p className="text-[12px] font-bold text-primary-900">{money(acct.tenant.rent)}</p></div>
+                  <div className="rounded-xl bg-surface-100 py-2"><p className="text-[10.5px] text-gray-500">{L('التأمين', 'Deposit')}</p><p className="text-[12px] font-bold text-primary-900">{money(acct.tenant.deposit)}</p></div>
+                </div>
+                <div className="grid grid-cols-2 gap-2 mt-2">
+                  <div className="rounded-xl bg-success-50 py-2 text-center"><p className="text-[10.5px] text-success-700">{L('إجمالي المدفوع', 'Total paid')}</p><p className="text-[13px] font-extrabold text-success-700">{money(acct.paid_total)}</p></div>
+                  <div className="rounded-xl bg-error-50 py-2 text-center"><p className="text-[10.5px] text-error-700">{L('المتبقي', 'Outstanding')}</p><p className="text-[13px] font-extrabold text-error-700">{money(acct.due_total)}</p></div>
+                </div>
+              </div>
+              <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden">
+                <table className="w-full text-[12.5px]">
+                  <thead><tr className="text-gray-500 text-[11px] border-b border-gray-200 bg-surface-100">
+                    <th className="text-start px-3 py-2 font-medium">{L('الشهر', 'Month')}</th>
+                    <th className="text-end px-3 py-2 font-medium">{L('المبلغ', 'Amount')}</th>
+                    <th className="text-end px-3 py-2 font-medium">{L('المدفوع', 'Paid')}</th>
+                    <th className="text-start px-3 py-2 font-medium">{L('الحالة', 'Status')}</th>
+                  </tr></thead>
+                  <tbody>
+                    {acct.invoices.map((i) => (
+                      <tr key={i.period} className="border-b border-gray-100 last:border-0">
+                        <td className="px-3 py-2">{fmtDateShort(i.period)}</td>
+                        <td className="px-3 py-2 text-end tabular-nums">{money(i.amount)}</td>
+                        <td className="px-3 py-2 text-end tabular-nums">{money(i.paid)}</td>
+                        <td className="px-3 py-2">
+                          <span className={`px-2 py-0.5 rounded-full text-[10.5px] font-semibold ${i.status === 'paid' ? 'bg-success-50 text-success-700' : i.status === 'late' ? 'bg-error-50 text-error-700' : 'bg-warning-50 text-warning-700'}`}>
+                            {i.status === 'paid' ? L('مدفوع', 'Paid') : i.status === 'late' ? L('متأخر', 'Late') : i.status === 'partial' ? L('جزئي', 'Partial') : L('غير مدفوع', 'Unpaid')}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="text-[10.5px] text-gray-500">{L('الشاشة دي للقراءة فقط. أي تعديل بيتم من الإدارة.', 'This screen is read only. Changes are made by the management.')}</p>
+            </div>
+          )}
         </div>
       ) : view === 'mine' ? (
         <div className="max-w-3xl mx-auto px-4 py-5">

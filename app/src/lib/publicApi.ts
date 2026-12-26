@@ -46,3 +46,16 @@ export async function myRequests(phone: string): Promise<MyRequest[]> {
   if (error) throw error;
   return (data || []) as MyRequest[];
 }
+
+export type TenantAccount = {
+  tenant: { name: string; phone: string; start: string; end: string; rent: number; deposit: number; building: string; unit: string; room: string; status: string } | null;
+  invoices: { period: string; amount: number; paid: number; due: string; status: string }[];
+  paid_total: number;
+  due_total: number;
+};
+
+export async function tenantAccount(phone: string): Promise<TenantAccount> {
+  const { data, error } = await supabase.rpc('public_tenant_account', { p_phone: phone });
+  if (error) throw error;
+  return data as TenantAccount;
+}
