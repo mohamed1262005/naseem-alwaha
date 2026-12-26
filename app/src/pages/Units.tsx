@@ -1,0 +1,120 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Building2, BedDouble, Ruler, MessageCircle, Plus, MapPin } from 'lucide-react';
+import { supabase } from '@/lib/supabase';
+import { usePrefs } from '@/lib/prefs';
+import { money } from '@/lib/format';
+
+type Row = {
+  kind: 'unit' | 'room';
+  id: string; code: string; building: string; area: string; rent: number;
+  bedrooms: number | null; size: number | null; status: string;
+  tenant: string | null; phone: string | null;
+};
+
+export default function Units() {
+  const { lang } = usePrefs();
+  const ar = lang === 'ar';
+  const [rows, setRows] = useState<Row[]>([]);
+  const [tab, setTab] = useState<'all' | 'vacant' | 'occupied'>('all');
+  const [kind, setKind] = useState<'all' | 'unit' | 'room'>('all');
+
+  useEffect(() => {
+    (async () => {
+      const [{ data: units }, { data: rooms }] = await Promise.all([
+        supabase.from('units').select('id, code, monthly_rent, bedrooms, size_sqm, status, buildings(name, area), rooms(id, tenants(id, full_name, phone, status))'),
+        supabase.from('rooms').select('id, code, monthly_rent, capacity, status, units(code, buildings(name, area)), tenants(id, full_name, phone, status)'),
+      ]);
+      const out: Row[] = [];
+      (units || []).forEach((u: any) => {
+        const active = (u.rooms || []).flatMap((r: any) => (r.tenants || []).filter((t: any) => t.status === 'active'));
+        out.push({ kind: 'unit', id: u.id, code: u.code, building: u.buildings?.name || '', area: u.buildings?.area || '',
+          rent: Number(u.monthly_rent || 0), bedrooms: u.bedrooms, size: u.size_sqm, status: u.status,
+          tenant: active[0]?.full_name || null, phone: active[0]?.phone || null });
+      });
+      (rooms || []).forEach((r: any) => {
+        const t = (r.tenants || []).find((x: any) => x.status === 'active');
+        out.push({ kind: 'room', id: r.id, code: r.code, building: r.units?.buildings?.name || '', area: r.units?.buildings?.area || '',
+          rent: Number(r.monthly_rent || 0), bedrooms: null, size: null, status: r.status,
+          tenant: t?.full_name || null, phone: t?.phone || null });
+      });
+      setRows(out);
+    })();
+  }, []);
+
+  const shown = useMemo(() => rows.filter((r) => {
+    if (kind !== 'all' && r.kind !== kind) return false;
+    if (tab === 'vacant' && r.status !== 'vacant') return false;
+    if (tab === 'occupied' && r.status !== 'occupied') return false;
+    return true;
+  }), [rows, tab, kind]);
+
+  const chip = (active: boolean) => `px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold transition-colors ${
+    active ? 'bg-primary-900 text-white' : 'bg-white text-gray-600 border border-gray-200 hover:border-accent-400'}`;
+
+  return (
+    <div className="max-w-6xl mx-auto px-4 md:px-6 py-5">
+      <div className="flex items-center justify-between gap-3 mb-4">
+        <div>
+          <h1 className="text-xl font-extrabold text-primary-900">{ar ? 'الوحدات والغرف' : 'Units and rooms'}</h1>
+          <p className="text-xs text-gray-500 mt-1">{ar ? `${shown.length} وحدة · الإيجارات بالدرهم شهرياً` : `${shown.length} units · rent in dirhams per month`}</p>
+        </div>
+        <Link to="/buildings" className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary-900 text-white text-[12.5px] font-semibold">
+          <Plus className="w-4 h-4" /> {ar ? 'وحدة' : 'Unit'}
+        </Link>
+      </div>
+
+      <div className="flex flex-wrap gap-2 mb-4">
+        <button className={chip(tab === 'all')} onClick={() => setTab('all')}>{ar ? 'الكل' : 'All'}</button>
+        <button className={chip(tab === 'vacant')} onClick={() => setTab('vacant')}>{ar ? 'فاضية' : 'Vacant'}</button>
+        <button className={chip(tab === 'occupied')} onClick={() => setTab('occupied')}>{ar ? 'مأهولة' : 'Occupied'}</button>
+        <span className="w-px bg-gray-200 mx-1" />
+        <button className={chip(kind === 'unit')} onClick={() => setKind(kind === 'unit' ? 'all' : 'unit')}>{ar ? 'شقق' : 'Apartments'}</button>
+        <button className={chip(kind === 'room')} onClick={() => setKind(kind === 'room' ? 'all' : 'room')}>{ar ? 'غرف' : 'Rooms'}</button>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-4">
+        {shown.map((r) => (
+          <div key={r.kind + r.id} className="group bg-white rounded-2xl border border-gray-100 shadow-card hover:shadow-card-hover transition-all duration-300 overflow-hidden flex flex-col">
+            <div className="relative h-32 w-full bg-gradient-to-br from-primary-900 to-primary-950 flex items-end p-3">
+              <span className={`absolute top-2 start-2 px-2 py-0.5 text-[10px] font-semibold rounded-full text-white ${r.status === 'vacant' ? 'bg-success-500' : r.status === 'maintenance' ? 'bg-warning-500' : 'bg-primary-600'}`}>
+                {r.status === 'vacant' ? (ar ? 'متاحة' : 'Vacant') : r.status === 'maintenance' ? (ar ? 'صيانة' : 'Maintenance') : (ar ? 'مأهولة' : 'Occupied')}
+              </span>
+              <div className="min-w-0">
+                <p className="text-[10.5px] text-surface-300/70">{r.kind === 'unit' ? (ar ? 'شقة' : 'Apartment') : (ar ? 'غرفة' : 'Room')}</p>
+                <p className="text-[15px] font-extrabold text-white truncate">{r.building}</p>
+              </div>
+            </div>
+
+            <div className="p-3 flex flex-col gap-2 flex-1">
+              <div className="flex items-baseline justify-between">
+                <span className="text-[15px] font-extrabold text-primary-700 tabular-nums">{money(r.rent)}</span>
+                <span className="text-[11px] text-gray-400">{ar ? '/ شهر' : '/ month'}</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-gray-500">
+                <span className="inline-flex items-center gap-1"><MapPin className="w-3 h-3" /> {r.area}</span>
+                <span className="inline-flex items-center gap-1"><Building2 className="w-3 h-3" /> {r.code}</span>
+                {r.bedrooms != null && <span className="inline-flex items-center gap-1"><BedDouble className="w-3 h-3" /> {r.bedrooms}</span>}
+                {r.size != null && <span className="inline-flex items-center gap-1"><Ruler className="w-3 h-3" /> {r.size} م²</span>}
+              </div>
+              {r.tenant && <p className="text-[11.5px] text-gray-600 truncate">{ar ? 'المستأجر: ' : 'Tenant: '}{r.tenant}</p>}
+              <div className="pt-2 mt-auto border-t border-gray-100 flex gap-2">
+                {r.phone ? (
+                  <a href={`https://wa.me/${r.phone.replace(/[^\d]/g, '')}`} target="_blank" rel="noreferrer" className="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 bg-[#25D366] text-[#06301A] text-[12px] font-semibold rounded-xl">
+                    <MessageCircle className="w-3.5 h-3.5" /> {ar ? 'واتساب' : 'WhatsApp'}
+                  </a>
+                ) : (
+                  <Link to="/buildings" className="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 bg-primary-900 text-white text-[12px] font-semibold rounded-xl">
+                    {ar ? 'تفاصيل الوحدة' : 'Unit details'}
+                  </Link>
+                )}
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {shown.length === 0 && <div className="text-center py-16 text-gray-500 text-sm">{ar ? 'مفيش وحدات بالفلتر ده.' : 'No units match this filter.'}</div>}
+    </div>
+  );
+}

@@ -7,6 +7,7 @@ import Shell from './shell/Shell';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import Buildings from './pages/Buildings';
+import Units from './pages/Units';
 import BuildingDetail from './pages/BuildingDetail';
 import Tenants from './pages/Tenants';
 import TenantDetail from './pages/TenantDetail';
@@ -44,6 +45,7 @@ export default function App() {
           <Route element={<Protected />}>
             <Route path="/" element={<Dashboard />} />
             <Route path="/buildings" element={<Buildings />} />
+            <Route path="/units" element={<Units />} />
             <Route path="/buildings/:id" element={<BuildingDetail />} />
             <Route path="/tenants" element={<Tenants />} />
             <Route path="/tenants/:id" element={<TenantDetail />} />

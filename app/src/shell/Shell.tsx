@@ -16,7 +16,8 @@ const NAV = [
     { to: '/assistant', key: 'assistant', icon: MessageCircle },
   ]},
   { group: 'property', items: [
-    { to: '/buildings', key: 'buildings', icon: Building2 },
+    { to: '/units', key: 'units', icon: Building2 },
+    { to: '/buildings', key: 'buildings', icon: Store },
     { to: '/tenants', key: 'tenants', icon: Users },
     { to: '/listings', key: 'listings', icon: Store },
   ]},
