@@ -1,5 +1,5 @@
 import React from 'react';
-import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { HashRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './lib/auth';
 import { PrefsProvider } from './lib/prefs';
 import { ToastHost } from './components/ui';
@@ -19,6 +19,14 @@ import PublicSite from './pages/PublicSite';
 import Insights from './pages/Insights';
 import Assistant from './pages/Assistant';
 import SettingsPage from './pages/Settings';
+import InvoicePrint from './pages/InvoicePrint';
+
+function ProtectedPlain() {
+  const { session, loading } = useAuth();
+  if (loading) return <div style={{ display: 'grid', placeItems: 'center', minHeight: '100vh', fontSize: 14 }}>جاري التحميل…</div>;
+  if (!session) return <Navigate to="/login" replace />;
+  return <Outlet />;
+}
 
 function Protected() {
   const { session, loading } = useAuth();
@@ -42,6 +50,9 @@ export default function App() {
         <Routes>
           <Route path="/site" element={<PublicSite />} />
           <Route path="/login" element={<Login />} />
+          <Route element={<ProtectedPlain />}>
+            <Route path="/invoice/:id" element={<InvoicePrint />} />
+          </Route>
           <Route element={<Protected />}>
             <Route path="/" element={<Dashboard />} />
             <Route path="/buildings" element={<Buildings />} />

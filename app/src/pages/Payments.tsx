@@ -100,7 +100,10 @@ export default function Payments() {
                   <td className="num">{money(i.amount)}</td>
                   <td className="num" style={{ color: Number(i.paid_amount) ? 'var(--ok)' : 'var(--muted)' }}>{money(i.paid_amount)}</td>
                   <td><StatusBadge status={i.status} /></td>
-                  <td>{i.status !== 'paid' && <button className="btn btn-sm" onClick={() => setPay(i)}>تحصيل</button>}</td>
+                  <td style={{ whiteSpace: 'nowrap' }}>
+                    <Link to={`/invoice/${i.id}`} className="btn btn-sm" style={{ marginInlineEnd: 6 }}>الفاتورة</Link>
+                    {i.status !== 'paid' && <button className="btn btn-sm" onClick={() => setPay(i)}>تحصيل</button>}
+                  </td>
                 </tr>
               ))}
             </tbody>
