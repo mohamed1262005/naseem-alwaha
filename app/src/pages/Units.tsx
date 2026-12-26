@@ -89,7 +89,7 @@ export default function Units() {
         {shown.map((r) => (
           <div key={r.kind + r.id} className="group bg-white rounded-2xl border border-gray-100 shadow-card hover:shadow-card-hover transition-all duration-300 overflow-hidden flex flex-col">
             <div className="relative h-36 w-full overflow-hidden bg-primary-950">
-              <img src={photoFor(r.kind, r.id)} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.04]" />
+              <img src={photoFor(r.kind, r.id)} alt="" className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.04]" />
               <div className="absolute inset-0 bg-gradient-to-t from-primary-950/85 via-primary-950/20 to-transparent" />
               <span className={`absolute top-2 start-2 px-2 py-0.5 text-[10px] font-semibold rounded-full text-white ${r.status === 'vacant' ? 'bg-success-500' : r.status === 'maintenance' ? 'bg-warning-500' : 'bg-primary-900/80 backdrop-blur'}`}>
                 {r.status === 'vacant' ? (ar ? 'متاحة' : 'Vacant') : r.status === 'maintenance' ? (ar ? 'صيانة' : 'Maintenance') : (ar ? 'مأهولة' : 'Occupied')}
