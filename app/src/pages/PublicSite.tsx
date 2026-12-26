@@ -174,9 +174,9 @@ export default function PublicSite() {
   };
 
   return (
-    <div className="min-h-screen bg-surface-200" dir={ar ? 'rtl' : 'ltr'}>
+    <div className="min-h-screen w-full overflow-x-hidden bg-surface-200" dir={ar ? 'rtl' : 'ltr'}>
       <header className="sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-gray-200">
-        <div className="max-w-6xl mx-auto px-4 h-14 flex items-center gap-3">
+        <div className="max-w-6xl mx-auto px-3 h-14 flex items-center gap-1.5 min-w-0">
           <button onClick={() => { setView('list'); setOpenId(null); }} className="flex items-center gap-2 shrink-0">
             {logo ? <img src={logo} alt="" className="w-8 h-8 object-contain" /> : <div className="w-8 h-8 rounded bg-primary-900" />}
             <span className="text-start leading-tight hidden sm:block">
@@ -192,11 +192,11 @@ export default function PublicSite() {
           <button onClick={() => { setView('mine'); loadMine(minePhone); }} className="w-9 h-9 grid place-items-center rounded-xl hover:bg-gray-100"><ListChecks className="w-4 h-4 text-gray-700" /></button>
           <button onClick={() => setView('account')} className="w-9 h-9 grid place-items-center rounded-xl hover:bg-gray-100"><UserRound className="w-4 h-4 text-gray-700" /></button>
           <button onClick={toggleTheme} className="w-9 h-9 grid place-items-center rounded-xl hover:bg-gray-100">{theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}</button>
-          <button onClick={toggleLang} className="h-9 px-2.5 rounded-xl hover:bg-gray-100 text-[12px] font-semibold inline-flex items-center gap-1"><Globe className="w-4 h-4" />{ar ? 'EN' : 'ع'}</button>
+          <button onClick={toggleLang} className="h-9 px-2 rounded-xl hover:bg-gray-100 text-[12px] font-semibold inline-flex items-center gap-1 shrink-0"><Globe className="w-4 h-4" />{ar ? 'EN' : 'ع'}</button>
           {session ? (
-            <Link to="/" className="h-9 px-3 rounded-xl bg-primary-900 text-white text-[12px] font-semibold inline-flex items-center gap-1.5"><LayoutDashboard className="w-4 h-4" />{L('لوحة التحكم', 'Dashboard')}</Link>
+            <Link to="/" className="h-9 px-2.5 rounded-xl bg-primary-900 text-white text-[12px] font-semibold inline-flex items-center gap-1.5 shrink-0"><LayoutDashboard className="w-4 h-4" />{L('لوحة التحكم', 'Dashboard')}</Link>
           ) : (
-            <Link to="/login" className="h-9 px-3 rounded-xl bg-primary-900 text-white text-[12px] font-semibold inline-flex items-center gap-1.5"><LogIn className="w-4 h-4" />{L('دخول', 'Sign in')}</Link>
+            <Link to="/login" className="h-9 px-2.5 rounded-xl bg-primary-900 text-white text-[12px] font-semibold inline-flex items-center gap-1.5 shrink-0"><LogIn className="w-4 h-4" />{L('دخول', 'Sign in')}</Link>
           )}
         </div>
       </header>
