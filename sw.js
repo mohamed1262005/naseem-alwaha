@@ -2,7 +2,7 @@
    الصفحات: شبكة أولًا حتى يظهر أي تحديث فورًا.
    ملفات assets (اسمها فيه بصمة المحتوى): من الكاش مباشرة.
    باقي الملفات: شبكة أولًا وكاش احتياطي. */
-const CACHE = 'nw-v4';
+const CACHE = 'nw-v5';
 const BASE = '/naseem-alwaha/';
 const INDEX = BASE + 'index.html';
 const PRECACHE = [BASE, INDEX, BASE + 'logo.png', BASE + 'icon-192.png', BASE + 'icon-512.png', BASE + 'manifest.webmanifest'];
