@@ -1,20 +1,27 @@
 /* نسيم الواحة — service worker
-   شبكة أولًا حتى يظهر أي تحديث فورًا، وكاش احتياطي لما النت يقطع.
-   عند التحديث: يمسح أي كاش قديم (بما فيه amlak-v1 من النسخ السابقة) ويستلم التحكم فورًا. */
-const VERSION = 'nw-v3';
-const CACHE = `nw-${VERSION}`;
-const PRECACHE = [
-  '/naseem-alwaha/',
-  '/naseem-alwaha/index.html',
-  '/naseem-alwaha/logo.png',
-  '/naseem-alwaha/icon-192.png',
-  '/naseem-alwaha/icon-512.png',
-  '/naseem-alwaha/manifest.webmanifest',
-];
+   الصفحات: شبكة أولًا حتى يظهر أي تحديث فورًا.
+   ملفات assets (اسمها فيه بصمة المحتوى): من الكاش مباشرة.
+   باقي الملفات: شبكة أولًا وكاش احتياطي. */
+const CACHE = 'nw-v4';
+const BASE = '/naseem-alwaha/';
+const INDEX = BASE + 'index.html';
+const PRECACHE = [BASE, INDEX, BASE + 'logo.png', BASE + 'icon-192.png', BASE + 'icon-512.png', BASE + 'manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE).then((c) => c.addAll(PRECACHE).catch(() => undefined)).then(() => self.skipWaiting())
+    (async () => {
+      const cache = await caches.open(CACHE);
+      await cache.addAll(PRECACHE).catch(() => undefined);
+      // ملفات التطبيق الأساسية، عشان يشتغل أوفلاين من بعد أول زيارة
+      try {
+        const html = await (await fetch(INDEX, { cache: 'no-store' })).text();
+        const assets = [...html.matchAll(/(?:src|href)="([^"]*\/assets\/[^"]+)"/g)].map((m) => m[1]);
+        await cache.addAll(assets);
+      } catch {
+        /* هتتخزن عند أول استخدام */
+      }
+      await self.skipWaiting();
+    })()
   );
 });
 
@@ -28,43 +35,47 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+async function store(key, response) {
+  const cache = await caches.open(CACHE);
+  await cache.put(key, response);
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return; // Supabase وغيره: شبكة فقط
+  if (url.pathname.endsWith('/version.json')) return; // فحص التحديث لا يتخزن أبدًا
 
-  // التنقل: شبكة أولًا ثم النسخة المحفوظة ثم index.html
   if (req.mode === 'navigate') {
     event.respondWith(
       (async () => {
         try {
           const fresh = await fetch(req);
-          const cache = await caches.open(CACHE);
-          cache.put('/naseem-alwaha/index.html', fresh.clone());
+          // لا نحفظ صفحة خطأ مكان التطبيق
+          if (fresh.ok) event.waitUntil(store(INDEX, fresh.clone()));
           return fresh;
         } catch {
-          const cache = await caches.open(CACHE);
-          return (await cache.match(req)) || (await cache.match('/naseem-alwaha/index.html')) || Response.error();
+          return (await caches.match(INDEX)) || Response.error();
         }
       })()
     );
     return;
   }
 
-  // الملفات: شبكة أولًا، وكاش احتياطي
+  const hashed = url.pathname.startsWith(BASE + 'assets/');
   event.respondWith(
     (async () => {
+      if (hashed) {
+        const hit = await caches.match(req, { ignoreVary: true });
+        if (hit) return hit;
+      }
       try {
         const fresh = await fetch(req);
-        if (fresh && fresh.ok) {
-          const cache = await caches.open(CACHE);
-          cache.put(req, fresh.clone());
-        }
+        if (fresh.ok) event.waitUntil(store(req, fresh.clone()));
         return fresh;
       } catch {
-        const cached = await caches.match(req);
-        return cached || Response.error();
+        return (await caches.match(req, { ignoreVary: true })) || Response.error();
       }
     })()
   );
