@@ -2,7 +2,7 @@
    الصفحات: شبكة أولًا حتى يظهر أي تحديث فورًا.
    ملفات assets (اسمها فيه بصمة المحتوى): من الكاش مباشرة.
    باقي الملفات: شبكة أولًا وكاش احتياطي. */
-const CACHE = 'nw-v6';
+const CACHE = 'nw-v4';
 const BASE = '/naseem-alwaha/';
 const INDEX = BASE + 'index.html';
 const PRECACHE = [BASE, INDEX, BASE + 'logo.png', BASE + 'icon-192.png', BASE + 'icon-512.png', BASE + 'manifest.webmanifest'];
@@ -83,40 +83,4 @@ self.addEventListener('fetch', (event) => {
 
 self.addEventListener('message', (event) => {
   if (event.data === 'SKIP_WAITING') self.skipWaiting();
-});
-
-
-/* ===== إشعارات الجهاز ===== */
-self.addEventListener('push', (event) => {
-  let data = {};
-  try { data = event.data ? event.data.json() : {}; } catch { data = { title: 'نسيم الواحة', body: event.data ? event.data.text() : '' }; }
-  const title = data.title || 'نسيم الواحة';
-  const options = {
-    body: data.body || '',
-    icon: BASE + 'icon-192.png',
-    badge: BASE + 'icon-192.png',
-    dir: 'rtl',
-    lang: 'ar',
-    tag: data.tag || 'nw',
-    data: { url: data.url || BASE },
-  };
-  event.waitUntil(self.registration.showNotification(title, options));
-});
-
-self.addEventListener('notificationclick', (event) => {
-  event.notification.close();
-  const target = (event.notification.data && event.notification.data.url) || BASE;
-  event.waitUntil(
-    (async () => {
-      const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-      for (const client of all) {
-        if (client.url.includes(BASE) && 'focus' in client) {
-          await client.focus();
-          if ('navigate' in client) await client.navigate(target);
-          return;
-        }
-      }
-      if (self.clients.openWindow) await self.clients.openWindow(target);
-    })()
-  );
 });
