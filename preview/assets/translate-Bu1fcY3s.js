@@ -1,0 +1,1 @@
+async function o(e){const n=(e||"").trim();if(!n)return null;try{const r=await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(n)}&langpair=ar|en`);if(!r.ok)return null;const a=await r.json(),t=String(a?.responseData?.translatedText||"").trim();return!t||/[\u0600-\u06FF]/.test(t)?null:t}catch{return null}}export{o as t};
