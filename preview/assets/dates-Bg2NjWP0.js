@@ -1,0 +1,1 @@
+const n=t=>String(t).padStart(2,"0");function r(t){return`${t.getFullYear()}-${n(t.getMonth()+1)}-${n(t.getDate())}`}function g(){return r(new Date)}function u(t,a){const e=new Date(t.getFullYear(),t.getMonth()+a,1),o=new Date(e.getFullYear(),e.getMonth()+1,0).getDate();return new Date(e.getFullYear(),e.getMonth(),Math.min(t.getDate(),o))}export{g as a,u as b,r as t};
