@@ -84,3 +84,39 @@ self.addEventListener('fetch', (event) => {
 self.addEventListener('message', (event) => {
   if (event.data === 'SKIP_WAITING') self.skipWaiting();
 });
+
+/* ===== Web Push (تذكيرات وطلبات جديدة) ===== */
+self.addEventListener('push', (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = {};
+  }
+  const title = data.title || 'نسيم الواحة';
+  const options = {
+    body: data.body || '',
+    icon: BASE + 'icon-192.png',
+    badge: BASE + 'icon-192.png',
+    dir: 'rtl',
+    lang: 'ar',
+    data: { url: data.url || BASE },
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target = (event.notification.data && event.notification.data.url) || BASE;
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      for (const client of list) {
+        if (client.url.indexOf(BASE) !== -1 && 'focus' in client) {
+          if ('navigate' in client) client.navigate(target);
+          return client.focus();
+        }
+      }
+      return self.clients.openWindow(target);
+    })
+  );
+});
